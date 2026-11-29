@@ -180,15 +180,16 @@ FEAT-0089; the toast items and the Prayer items are independent of it. Branch
 - **Notes:** The first of the batch: FEAT-0086, FEAT-0088 and FEAT-0089 pick from these libraries. Audio is the one new media kind and goes through `.claude/rules/security.md`'s import path in full.
 
 ### FEAT-0085 · Settings ▸ Reminders: the list of reminders in structure, with separators or cards
-- **State:** Pending · **Spec:** docs/specs/reminders.md §10 · docs/04-ui-design.md
-- **Branch:** batch/v0.8.0
+- **State:** Completed · **Spec:** docs/specs/reminders.md §10 · docs/04-ui-design.md
+- **Branch:** feat/reminder-cards
 - **Source:** the owner's list of 2026-11-27
-- [ ] Each reminder in the list is a card, or a row with a horizontal separator, whichever reads better at 100–200% and in Malay; chosen and shown to the owner before it is kept
-- [ ] The two-column layout of FEAT-0073 is kept, and a long list still lays out only the rows in view
-- [ ] Test: the layout test with long titles in both languages; a thousand reminders still lay out only what is in view
-- [ ] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test
-- [ ] App: `--data-dir ./tmp-data` — the list with several reminders, English and Malay, narrow and wide, all three themes
-- [ ] Docs: spec · README · CHANGELOG · CHECKLIST · GOTCHAS
+- [x] Each reminder in the list is a card, or a row with a horizontal separator, whichever reads better at 100–200% and in Malay; chosen and shown to the owner before it is kept — **the owner chose cards**; each card holds the title in the body face over the type and next time in the dim colour, in a raised rounded box with an 8-point corner, filled with the selection colour when chosen, outlined in the accent with a pointing hand when hovered, and a clear 10-point gap between cards
+- [x] The two-column layout of FEAT-0073 is kept, and a long list still lays out only the rows in view — the cards fill the list column, the narrow window still stacks the list over the form, and `show_rows` still draws only the cards in view
+- [x] Test: the layout test with long titles in both languages; a thousand reminders still lay out only what is in view — the layout test now carries a long English title and a long Malay one through every width, language and scale; the thousand-row test counts the titles actually laid out (a title is a Label now, so it reads the accesskit value rather than the label) and still caps at 12; the two-column and selection tests pass through the cards
+- [x] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test — all passed with the owner's installed copy closed so the single-instance tests could take their name: fmt and clippy clean, 699 tests, deny's four passes, and "6 checks, all ok"
+- [x] App: `--data-dir ./tmp-data` — the list with several reminders, English and Malay, narrow and wide, all three themes — scratch `--data-dir` with five planted reminders (short, long Malay and long English titles), English and Malay, wide (896 px, two columns) and narrow (620 px, the list stacked above the form), Dark, Light and System: each reminder a card with a clear gap, long titles truncated, the chosen card filled with the selection colour and its form showing it. **Not made:** a hover outline captured (the pointer is in the code, not in these stills), 100–200% display scaling on screen (the layout test covers scales), a thousand reminders in the app (the test covers it), and System resolving differently from Dark on this machine (it resolved to Dark)
+- [x] Docs: spec · README · CHANGELOG · CHECKLIST · GOTCHAS — docs/specs/reminders.md §10 · docs/04 · both READMEs · CHANGELOG · CHECKLIST · GOTCHAS · docs/screenshots/README.md; `settings-reminders.png` and `settings-reminders-ms.png` retaken (896 × 780, Dark, debug build, scratch `--data-dir`, two reminders with the first open, the cards and their gap)
+- **Notes:** The owner chose cards, then asked for "a gap between card in reminder list". A card's height is fixed because a long title or detail truncates on one line; that is what keeps the list's scroll maths cheap with a thousand reminders.
 
 ### FEAT-0086 · A reminder's own image, sound and accent colour, from the libraries
 - **State:** Completed · **Spec:** docs/specs/reminders.md · docs/specs/toast.md §8

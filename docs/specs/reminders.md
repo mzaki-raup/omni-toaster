@@ -190,7 +190,15 @@ and history on the right; New Reminder and Cancel empty that same form rather th
 opening another, so one blank form is always on show. A window too narrow for two
 columns (the pane under 640 points) stacks them, the list above the form. The
 missed list stays above both, and the fatigue and snooze settings below, full
-width. A blank form nobody has touched does not scold: its Save is disabled and the
+width.
+
+**Cards (FEAT-0085).** Each reminder is a card: its title in the body face over
+the type and next fire in the dim colour, in a raised rounded box that fills the
+column. The chosen card is filled with the selection colour, and the pointer over
+one turns into a hand and outlines it in the accent. Long titles and lines
+truncate rather than wrap, so every card is one fixed height; the list scrolls at
+a dozen cards beside the form (five stacked) and lays out only the cards in view,
+so a thousand reminders cost what a short list does. A blank form nobody has touched does not scold: its Save is disabled and the
 empty-title message waits until there is something to correct.
 
 Settings ▸ Reminders: the list, the editor, categories, lead offsets and snooze
@@ -199,9 +207,9 @@ clearing history are both guarded. The list has an empty state; the editor
 validates and says what is wrong in the user's language.
 
 As built (FEAT-0046), top to bottom: Missed Reminders (§6); Your Reminders,
-with New Reminder, a loading and an empty state, and each row's title and "type
-· next …" (or "· snoozed until …", "· done"), formatted once when the list
-arrives and drawn only while in view; the editor — Title, Details, Type (the
+with New Reminder, a loading and an empty state, and each row's card — its title
+and "type · next …" (or "· snoozed until …", "· done"), formatted once when the
+list arrives and drawn only while in view (FEAT-0085); the editor — Title, Details, Type (the
 twelve), Picture (the Images library), Accent, Sound (silence, the short chime
 or an Audio library clip; FEAT-0086), Date and Time (the shared date and time
 fields), Remind Me Before (any

@@ -118,17 +118,22 @@ fn a_thousand_reminders_lay_out_only_the_rows_in_view() {
     fonts(&mut harness);
     harness.run();
 
-    let drawn = harness
+    // A card's title is a Label, whose text egui exposes as the accesskit value
+    // rather than its label (a button would expose it as the label).
+    // One title per card, whatever role its nodes take; a set because the text may
+    // be exposed on the label and on a text run.
+    let drawn: std::collections::HashSet<String> = harness
         .root()
         .children_recursive()
-        .filter(|node| {
-            node.accesskit_node()
-                .label()
-                .is_some_and(|label| label.starts_with("Reminder "))
-        })
-        .count();
-    assert!(drawn > 0, "the list drew nothing at all");
-    assert!(drawn <= 12, "{drawn} of 1000 rows were laid out");
+        .filter_map(|node| node.accesskit_node().value())
+        .filter(|value| value.starts_with("Reminder "))
+        .collect();
+    assert!(!drawn.is_empty(), "the list drew nothing at all");
+    assert!(
+        drawn.len() <= 12,
+        "{} of 1000 rows were laid out",
+        drawn.len()
+    );
 }
 
 #[test]

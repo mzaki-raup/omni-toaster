@@ -7,7 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 ## Unreleased
 
-- (nothing yet)
+### Changed
+
+- Settings ▸ Reminders lists each reminder as a **card** — its title over the type and next time, in its own rounded box with a clear gap between cards — instead of a plain row (FEAT-0085).
 
 ## 0.26.0 — 2026-11-29
 

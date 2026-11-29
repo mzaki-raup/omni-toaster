@@ -303,9 +303,9 @@ library, with two sounds that can be played, renamed or removed:
 [settings-libraries-audio.png](docs/screenshots/settings-libraries-audio.png).
 
 Settings ▸ Reminders: the missed reminders above; your reminders as a column of
-titles on the left and the chosen one's form and history on the right (New Reminder
-empties the same form); and Snooze's length and limit and the catch-up window
-below:
+cards on the left, each with its next time under the title, and the chosen one's
+form and history on the right (New Reminder empties the same form); and Snooze's
+length and limit and the catch-up window below:
 
 ![Settings ▸ Reminders with two reminders, one open in the form on the right](docs/screenshots/settings-reminders.png)
 
