@@ -2,8 +2,10 @@
 //!
 //! The switch, the place it uses (its own, searched or typed here, FEAT-0072), how often to look,
 //! which kinds of weather and which sudden temperature moves to tell about, and a
-//! template for each condition: its title, message, accent, picture and sound,
-//! each empty meaning the built-in. The pane draws and nothing in it blocks: the
+//! template for each condition: its title, message, accent, header icon, picture and
+//! sound, each empty meaning the built-in, the icon and picture from the Icons and
+//! Images libraries and the sound from the Audio one (FEAT-0089). The pane draws and
+//! nothing in it blocks: the
 //! place and the templates are read and written on short-lived threads and
 //! drained each frame by [`State::tick`], like the Prayer pane's.
 //!
@@ -23,9 +25,12 @@ use ot_weather::condition::Condition;
 use crate::weather_service::Snapshot;
 
 use crate::layout::{self, Columns};
+use crate::library_picker::{self, Menu, Picked};
 use crate::place_picker::Picker;
-use crate::prayer_pane::{PictureChoice, ellipsize, hex, parse_hex};
-use crate::prayer_pane::{button, note, rule, subheading, wrapped_checkbox};
+use crate::prayer_pane::{
+    PictureChoice, SoundChoice, Upload, button, ellipsize, hex, icon_entries, image_entries, note,
+    parse_hex, picture_row, rule, sound_entries, sound_name, subheading, wrapped_checkbox,
+};
 use crate::theme::Tokens;
 
 /// What a thread read or wrote.
@@ -54,8 +59,11 @@ struct TemplateEdit {
     accent: egui::Color32,
     /// The picture's path under the data folder, or `None` for the built-in.
     picture: Option<String>,
-    /// The short chime when it appears; silence otherwise, the default.
-    chime: bool,
+    /// The header icon's path under the data folder, or `None` for the app's own.
+    icon: Option<String>,
+    sound_mode: WeatherSound,
+    /// The chosen clip's path under the data folder.
+    sound_file: Option<String>,
 }
 
 impl Default for TemplateEdit {
@@ -66,8 +74,63 @@ impl Default for TemplateEdit {
             accent_on: false,
             accent: egui::Color32::from_rgb(0x3b, 0x9e, 0xff),
             picture: None,
-            chime: false,
+            icon: None,
+            sound_mode: WeatherSound::Silent,
+            sound_file: None,
         }
+    }
+}
+
+/// Which sound a weather template plays: silence (the default - a change of weather
+/// is not an Azan), the short chime, or the user's own clip from the Audio library.
+/// The Azan stays the Prayer's.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+enum WeatherSound {
+    #[default]
+    Silent,
+    Chime,
+    File,
+}
+
+impl WeatherSound {
+    const ALL: [Self; 3] = [Self::Silent, Self::Chime, Self::File];
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Silent => "none",
+            Self::Chime => "chime",
+            Self::File => "file",
+        }
+    }
+
+    fn key(self) -> &'static str {
+        match self {
+            Self::Silent => "prayer-sound-none",
+            Self::Chime => "prayer-sound-chime",
+            Self::File => "prayer-sound-file",
+        }
+    }
+
+    /// The mode a template stores: nothing stored is silence, and a mode this build
+    /// does not know is silence too - a change of weather must not suddenly speak.
+    fn parse(text: Option<&str>) -> Self {
+        Self::ALL
+            .into_iter()
+            .find(|mode| mode.as_str() == text.unwrap_or("none"))
+            .unwrap_or(Self::Silent)
+    }
+}
+
+/// Which clip a weather template plays: silence (the default, and a mode nobody
+/// knows), the short chime, or the user's own clip from the data folder. A `file`
+/// mode with no clip plays the chime rather than silence, so a sound that has gone
+/// missing is heard as one.
+pub fn clip_for(mode: Option<&str>, sound: Option<&str>, root: &Path) -> Option<ot_media::Clip> {
+    use ot_media::Clip;
+    match mode.unwrap_or("none") {
+        "none" => None,
+        "file" => Some(sound.map_or(Clip::Chime, |path| Clip::File(root.join(path)))),
+        _ => Some(Clip::Chime),
     }
 }
 
@@ -78,8 +141,11 @@ pub struct Outcome {
     pub settings_changed: bool,
     /// Show a toast for this condition with this template: the editor's Preview.
     pub preview: Option<(Condition, Template)>,
-    /// Play the short chime: the Play Sound button.
-    pub play_sound: bool,
+    /// Play what this template's sound does: the Play Sound button.
+    pub play_sound: Option<Template>,
+    /// "Upload a New ..." was chosen in a dropdown: the window opens the dialog, and
+    /// when the entry arrives it is chosen there.
+    pub upload: Option<Upload>,
     /// Stop the sound.
     pub stop_sound: bool,
 }
@@ -170,7 +236,11 @@ impl State {
             message: "Hujan lebat dan petir dijangka, simpan barang jemuran".to_string(),
             accent_on: true,
             picture: Some("assets/long-label.png".to_string()),
-            chime: true,
+            icon: Some("assets/long-label.png".to_string()),
+            sound_mode: WeatherSound::File,
+            sound_file: Some(
+                "assets/0123456789abcdef0123456789abcdef0123456789abcdef.mp3".to_string(),
+            ),
             ..TemplateEdit::default()
         };
         state.saved = true;
@@ -231,6 +301,29 @@ impl State {
             };
             let _ = out.send(reply);
         });
+    }
+
+    /// An entry the user just uploaded from a dropdown is chosen in it. Dropped if
+    /// the editor has moved to another condition since: the upload was for the one it
+    /// was started from.
+    pub fn template_picked(&mut self, what: Upload, condition: &str, relative_path: String) {
+        if Condition::ALL[self.condition].name() != Some(condition) {
+            return;
+        }
+        match what {
+            Upload::Icon => self.edit.icon = Some(relative_path),
+            Upload::Image => self.edit.picture = Some(relative_path),
+            Upload::Sound => {
+                self.edit.sound_file = Some(relative_path);
+                self.edit.sound_mode = WeatherSound::File;
+            }
+        }
+        self.saved = false;
+    }
+
+    /// The condition whose template is being edited, for an upload to be matched with.
+    pub fn template_condition_key(&self) -> Option<&'static str> {
+        Condition::ALL[self.condition].name()
     }
 
     /// Search for a city. An answer older than the newest search is dropped.
@@ -342,7 +435,9 @@ impl State {
                                 .and_then(parse_hex)
                                 .unwrap_or(TemplateEdit::default().accent),
                             picture: template.image,
-                            chime: template.sound_mode.as_deref() == Some("chime"),
+                            icon: template.icon,
+                            sound_mode: WeatherSound::parse(template.sound_mode.as_deref()),
+                            sound_file: template.sound,
                         };
                         self.error = None;
                     }
@@ -376,6 +471,7 @@ pub fn show(
     state: &mut State,
     settings: &mut WeatherSettings,
     pictures: &[PictureChoice],
+    sounds: &[SoundChoice],
     tokens: Tokens,
     now: jiff::Timestamp,
 ) -> Outcome {
@@ -389,7 +485,7 @@ pub fn show(
     rule(ui);
     temperature_block(ui, columns, settings, tokens, &mut outcome);
     rule(ui);
-    template_block(ui, columns, state, pictures, tokens, &mut outcome);
+    template_block(ui, columns, state, pictures, sounds, tokens, &mut outcome);
     rule(ui);
     ui.horizontal_wrapped(|ui| {
         note(ui, &ot_i18n::text("weather-credit"), tokens.text_dim);
@@ -670,6 +766,7 @@ fn template_block(
     columns: Columns,
     state: &mut State,
     pictures: &[PictureChoice],
+    sounds: &[SoundChoice],
     tokens: Tokens,
     outcome: &mut Outcome,
 ) {
@@ -754,41 +851,41 @@ fn template_block(
     }
     ui.add_space(layout::ROW_GAP);
 
-    let shown = state
-        .edit
-        .picture
-        .as_deref()
-        .and_then(|path| pictures.iter().find(|p| p.relative_path == path))
-        .map_or_else(
-            || ot_i18n::text("prayer-template-picture-builtin"),
-            |picture| ellipsize(&picture.label, (columns.field / 9.0) as usize),
-        );
-    layout::labelled_row(
+    // The icon: the app's own, or one from the libraries. A header takes an icon or an
+    // image, so both are listed.
+    let icons = icon_entries(pictures);
+    if let Some(upload) = picture_row(
         ui,
         columns,
-        &ot_i18n::text("prayer-template-picture"),
-        |ui| {
-            egui::ComboBox::from_id_salt("weather-template-picture")
-                .truncate()
-                .width(columns.field)
-                .height(layout::field_height(ui) * 6.0)
-                .selected_text(shown)
-                .show_ui(ui, |ui| {
-                    ui.selectable_value(
-                        &mut state.edit.picture,
-                        None,
-                        ot_i18n::text("prayer-template-picture-builtin"),
-                    );
-                    for picture in pictures {
-                        ui.selectable_value(
-                            &mut state.edit.picture,
-                            Some(picture.relative_path.clone()),
-                            picture.label.clone(),
-                        );
-                    }
-                });
-        },
-    );
+        "prayer-template-icon",
+        "weather-template-icon",
+        "settings-library-none-icon",
+        "prayer-upload-new-icon",
+        &mut state.edit.icon,
+        &icons,
+        pictures,
+        Upload::Icon,
+    ) {
+        outcome.upload = Some(upload);
+    }
+    ui.add_space(layout::ROW_GAP);
+
+    // The picture: the condition's built-in one, or one from the Images library.
+    let images = image_entries(pictures);
+    if let Some(upload) = picture_row(
+        ui,
+        columns,
+        "prayer-template-picture",
+        "weather-template-picture",
+        "prayer-template-picture-builtin",
+        "settings-library-upload-new",
+        &mut state.edit.picture,
+        &images,
+        pictures,
+        Upload::Image,
+    ) {
+        outcome.upload = Some(upload);
+    }
     layout::field_hint(
         ui,
         columns,
@@ -797,23 +894,61 @@ fn template_block(
     );
     ui.add_space(layout::ROW_GAP);
 
-    // The sound: silent by default (a change of weather is not an Azan), or the
-    // short chime.
-    let mut chime = state.edit.chime;
+    // The sound: silent by default (a change of weather is not an Azan), the short
+    // chime, then the user's own from the Audio library, then "Upload a New Sound". A
+    // clip that is no longer in the library plays the chime.
+    let in_library = state
+        .edit
+        .sound_file
+        .as_deref()
+        .filter(|_| state.edit.sound_mode == WeatherSound::File)
+        .and_then(|path| sounds.iter().find(|s| s.relative_path == path));
+    let playing = if state.edit.sound_mode == WeatherSound::File && in_library.is_none() {
+        WeatherSound::Chime
+    } else {
+        state.edit.sound_mode
+    };
+    let built_in_sounds = [WeatherSound::Silent, WeatherSound::Chime];
+    let sound_builtins: Vec<(String, bool)> = built_in_sounds
+        .iter()
+        .map(|mode| {
+            (
+                ot_i18n::text(mode.key()),
+                in_library.is_none() && playing == *mode,
+            )
+        })
+        .collect();
+    let sound_choices = sound_entries(sounds);
+    let sound_shown = in_library.map_or_else(
+        || ot_i18n::text(playing.key()),
+        |sound| ellipsize(&sound_name(sound), (columns.field / 9.0) as usize),
+    );
     layout::labelled_row(ui, columns, &ot_i18n::text("prayer-sound-label"), |ui| {
-        egui::ComboBox::from_id_salt("weather-sound")
-            .width(columns.field)
-            .selected_text(ot_i18n::text(if chime {
-                "prayer-sound-chime"
-            } else {
-                "prayer-sound-none"
-            }))
-            .show_ui(ui, |ui| {
-                ui.selectable_value(&mut chime, false, ot_i18n::text("prayer-sound-none"));
-                ui.selectable_value(&mut chime, true, ot_i18n::text("prayer-sound-chime"));
-            });
+        let picked = library_picker::show(
+            ui,
+            &Menu {
+                id: "weather-sound-picker",
+                width: columns.field,
+                shown: sound_shown,
+                builtins: &sound_builtins,
+                entries: &sound_choices,
+                current: in_library.map(|sound| sound.relative_path.as_str()),
+                upload: Some(ot_i18n::text("prayer-upload-new-sound")),
+            },
+        );
+        match picked {
+            Some(Picked::Builtin(index)) => {
+                state.edit.sound_mode = built_in_sounds[index];
+                state.edit.sound_file = None;
+            }
+            Some(Picked::Entry(path)) => {
+                state.edit.sound_mode = WeatherSound::File;
+                state.edit.sound_file = Some(path);
+            }
+            Some(Picked::Upload) => outcome.upload = Some(Upload::Sound),
+            None => {}
+        }
     });
-    state.edit.chime = chime;
     ui.add_space(layout::ROW_GAP);
 
     let template = |state: &State| Template {
@@ -822,22 +957,28 @@ fn template_block(
         custom_body: Some(state.edit.message.trim().to_owned()).filter(|t| !t.is_empty()),
         accent_color: state.edit.accent_on.then(|| hex(state.edit.accent)),
         image: state.edit.picture.clone(),
-        sound_mode: state.edit.chime.then(|| "chime".to_owned()),
+        icon: state.edit.icon.clone(),
+        sound_mode: (state.edit.sound_mode != WeatherSound::Silent)
+            .then(|| state.edit.sound_mode.as_str().to_owned()),
+        sound: state.edit.sound_file.clone(),
         ..Template::default()
     };
     let save = |state: &mut State| {
-        let sha = state.edit.picture.as_deref().and_then(|path| {
-            pictures
-                .iter()
-                .find(|p| p.relative_path == path)
-                .map(|p| p.sha256.clone())
-        });
+        let sha = |chosen: &Option<String>| {
+            chosen.as_deref().and_then(|path| {
+                pictures
+                    .iter()
+                    .find(|p| p.relative_path == path)
+                    .map(|p| p.sha256.clone())
+            })
+        };
         let language = if ot_i18n::current_language() == Some(ot_i18n::Language::Malay) {
             "ms-MY"
         } else {
             "en-US"
         };
         let saved = template(state);
+        let mode = state.edit.sound_mode;
         state.pending += 1;
         state.save_template(
             condition,
@@ -845,11 +986,22 @@ fn template_block(
                 title: saved.custom_title,
                 body: saved.custom_body,
                 accent: saved.accent_color,
-                image: sha,
-                icon: None,
+                image: sha(&state.edit.picture),
+                icon: sha(&state.edit.icon),
                 authored_lang: language,
-                sound_mode: saved.sound_mode,
-                sound: None,
+                // Silence is the default, stored as nothing, the same way the Prayer
+                // stores its own default.
+                sound_mode: (mode != WeatherSound::Silent).then(|| mode.as_str().to_owned()),
+                // The clip's name is its hash: assets/<sha256>.<ext>.
+                sound: (mode == WeatherSound::File)
+                    .then(|| {
+                        state.edit.sound_file.as_deref().and_then(|path| {
+                            std::path::Path::new(path)
+                                .file_stem()
+                                .map(|stem| stem.to_string_lossy().into_owned())
+                        })
+                    })
+                    .flatten(),
             },
         );
         state.saved = true;
@@ -870,7 +1022,7 @@ fn template_block(
         }
         ui.add_space(layout::OPTION_GAP - ui.spacing().item_spacing.x);
         if button(ui, ot_i18n::text("prayer-sound-play")).clicked() {
-            outcome.play_sound = true;
+            outcome.play_sound = Some(template(state));
         }
         ui.add_space(layout::OPTION_GAP - ui.spacing().item_spacing.x);
         if button(ui, ot_i18n::text("prayer-sound-stop")).clicked() {
@@ -938,8 +1090,94 @@ mod tests {
         assert!(!state.busy(), "the threads answered");
         assert_eq!(state.place, Some(Some("Kuala Lumpur".to_owned())));
         assert_eq!(state.edit.title, "Fine day");
-        assert!(state.edit.chime && state.edit.accent_on);
+        assert!(state.edit.sound_mode == WeatherSound::Chime && state.edit.accent_on);
         assert_eq!(state.edit.accent, parse_hex("#336699").expect("a colour"));
+    }
+
+    #[test]
+    fn a_saved_template_reads_its_icon_and_library_sound_back() {
+        use crate::prayer_pane::Upload;
+        use ot_store::library::Kind;
+
+        let dir = tempfile::tempdir().expect("a scratch folder");
+        DataRoot::resolve(Some(dir.path())).expect("resolves");
+        {
+            let store = Store::open(dir.path()).expect("created");
+            store
+                .add_entry(Kind::Icon, "icon-sha", "assets/mark.png", 10, "Mark")
+                .expect("the icon");
+            store
+                .add_entry(
+                    Kind::Audio,
+                    "audio-sha",
+                    "assets/thunder.wav",
+                    12,
+                    "Thunder",
+                )
+                .expect("the sound");
+            store
+                .set_weather_template(
+                    "clear",
+                    &PrayerTemplateEdit {
+                        title: None,
+                        body: None,
+                        accent: None,
+                        image: None,
+                        icon: Some("icon-sha".into()),
+                        authored_lang: "en-US",
+                        sound_mode: Some("file".into()),
+                        sound: Some("audio-sha".into()),
+                    },
+                )
+                .expect("saved");
+        }
+        let mut state = State::new(dir.path());
+        tick_until(&mut state, |state| !state.busy());
+        assert_eq!(state.edit.icon.as_deref(), Some("assets/mark.png"));
+        assert_eq!(state.edit.sound_mode, WeatherSound::File);
+        assert_eq!(state.edit.sound_file.as_deref(), Some("assets/thunder.wav"));
+        // The same fields an upload writes, so what the editor shows is what a fire plays.
+        state.template_picked(Upload::Sound, "clear", "assets/other.wav".to_owned());
+        assert_eq!(state.edit.sound_file.as_deref(), Some("assets/other.wav"));
+    }
+
+    #[test]
+    fn an_upload_is_chosen_in_the_dropdown_it_came_from_and_dropped_for_another_condition() {
+        use crate::prayer_pane::Upload;
+        let dir = tempfile::tempdir().expect("a scratch folder");
+        let mut state = State::idle(dir.path());
+        let rain = Condition::ALL
+            .iter()
+            .position(|condition| condition.name() == Some("rain"))
+            .expect("rain");
+        state.condition = rain;
+        state.template_picked(Upload::Icon, "rain", "assets/mark.png".to_owned());
+        state.template_picked(Upload::Image, "rain", "assets/rain.png".to_owned());
+        state.template_picked(Upload::Sound, "rain", "assets/thunder.wav".to_owned());
+        assert_eq!(state.edit.icon.as_deref(), Some("assets/mark.png"));
+        assert_eq!(state.edit.picture.as_deref(), Some("assets/rain.png"));
+        assert_eq!(state.edit.sound_mode, WeatherSound::File);
+        assert_eq!(state.edit.sound_file.as_deref(), Some("assets/thunder.wav"));
+        // A file that arrived after the editor moved on is dropped, not chosen here.
+        state.template_picked(Upload::Icon, "storm", "assets/other.png".to_owned());
+        assert_eq!(state.edit.icon.as_deref(), Some("assets/mark.png"));
+    }
+
+    #[test]
+    fn a_weather_template_plays_silence_the_chime_or_its_own_clip() {
+        use ot_media::Clip;
+        let root = Path::new("D:/data");
+        assert_eq!(clip_for(None, None, root), None, "silence is the default");
+        assert_eq!(clip_for(Some("none"), Some("assets/x.wav"), root), None);
+        assert_eq!(clip_for(Some("chime"), None, root), Some(Clip::Chime));
+        assert_eq!(
+            clip_for(Some("file"), Some("assets/thunder.wav"), root),
+            Some(Clip::File(root.join("assets/thunder.wav")))
+        );
+        // A file whose clip has gone plays the chime rather than silence.
+        assert_eq!(clip_for(Some("file"), None, root), Some(Clip::Chime));
+        // A mode this build does not know is the chime, not a panic.
+        assert_eq!(clip_for(Some("azan"), None, root), Some(Clip::Chime));
     }
 
     fn located(name: &str, latitude: f64, longitude: f64) -> Located {

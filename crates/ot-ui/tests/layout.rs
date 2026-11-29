@@ -286,6 +286,7 @@ fn overflowing(width: f32, scale: f32) -> Vec<String> {
                 &mut weather_state,
                 &mut weather_settings,
                 &pictures,
+                &sounds,
                 ot_ui::Tokens::DARK,
                 now,
             );

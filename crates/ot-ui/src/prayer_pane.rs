@@ -1115,7 +1115,7 @@ pub(crate) fn hex(colour: egui::Color32) -> String {
     clippy::too_many_arguments,
     reason = "one row of the editor, each argument a distinct thing it says"
 )]
-fn picture_row(
+pub(crate) fn picture_row(
     ui: &mut egui::Ui,
     columns: Columns,
     label_key: &str,
@@ -1126,8 +1126,7 @@ fn picture_row(
     entries: &[Choice],
     all: &[PictureChoice],
     upload: Upload,
-    outcome: &mut Outcome,
-) {
+) -> Option<Upload> {
     let builtin = ot_i18n::text(builtin_key);
     let shown = chosen
         .as_deref()
@@ -1142,8 +1141,9 @@ fn picture_row(
         .filter(|path| entries.iter().any(|entry| entry.value == *path))
         .map(str::to_owned);
     let builtins = [(builtin, chosen.is_none())];
+    let mut picked = None;
     layout::labelled_row(ui, columns, &ot_i18n::text(label_key), |ui| {
-        let picked = library_picker::show(
+        picked = library_picker::show(
             ui,
             &Menu {
                 id,
@@ -1155,13 +1155,70 @@ fn picture_row(
                 upload: Some(ot_i18n::text(upload_key)),
             },
         );
-        match picked {
-            Some(Picked::Builtin(_)) => *chosen = None,
-            Some(Picked::Entry(path)) => *chosen = Some(path),
-            Some(Picked::Upload) => outcome.upload = Some(upload),
-            None => {}
-        }
     });
+    match picked {
+        Some(Picked::Builtin(_)) => {
+            *chosen = None;
+            None
+        }
+        Some(Picked::Entry(path)) => {
+            *chosen = Some(path);
+            None
+        }
+        Some(Picked::Upload) => Some(upload),
+        None => None,
+    }
+}
+
+/// The picture entries an Icon dropdown lists: Icons first, then Images, because a
+/// toast's header takes either. What is stored is the entry's path.
+pub(crate) fn icon_entries(pictures: &[PictureChoice]) -> Vec<Choice> {
+    pictures
+        .iter()
+        .filter(|p| p.kind == ot_store::library::Kind::Icon)
+        .chain(
+            pictures
+                .iter()
+                .filter(|p| p.kind == ot_store::library::Kind::Image),
+        )
+        .map(|p| Choice {
+            value: p.relative_path.clone(),
+            label: p.label.clone(),
+        })
+        .collect()
+}
+
+/// The picture entries an Image dropdown lists.
+pub(crate) fn image_entries(pictures: &[PictureChoice]) -> Vec<Choice> {
+    pictures
+        .iter()
+        .filter(|p| p.kind == ot_store::library::Kind::Image)
+        .map(|p| Choice {
+            value: p.relative_path.clone(),
+            label: p.label.clone(),
+        })
+        .collect()
+}
+
+/// A sound's name as a dropdown says it; a clip uploaded before entries had names
+/// says so rather than showing nothing.
+pub(crate) fn sound_name(sound: &SoundChoice) -> String {
+    if sound.label.trim().is_empty() {
+        ot_i18n::text("settings-library-audio-unnamed")
+    } else {
+        sound.label.clone()
+    }
+}
+
+/// The Audio entries a Sound dropdown lists.
+pub(crate) fn sound_entries(sounds: &[SoundChoice]) -> Vec<Choice> {
+    sounds
+        .iter()
+        .map(|sound| Choice {
+            value: sound.relative_path.clone(),
+            label: sound_name(sound),
+        })
+        .collect()
 }
 
 fn template_block(
@@ -1254,20 +1311,8 @@ fn template_block(
 
     // The icon: the app's own, or one from the libraries. A header takes an icon or an
     // image, so both are listed. What the closed dropdown says is what will show.
-    let icon_entries: Vec<Choice> = pictures
-        .iter()
-        .filter(|p| p.kind == ot_store::library::Kind::Icon)
-        .chain(
-            pictures
-                .iter()
-                .filter(|p| p.kind == ot_store::library::Kind::Image),
-        )
-        .map(|p| Choice {
-            value: p.relative_path.clone(),
-            label: p.label.clone(),
-        })
-        .collect();
-    picture_row(
+    let icons = icon_entries(pictures);
+    if let Some(upload) = picture_row(
         ui,
         columns,
         "prayer-template-icon",
@@ -1275,23 +1320,17 @@ fn template_block(
         "settings-library-none-icon",
         "prayer-upload-new-icon",
         &mut state.edit.icon,
-        &icon_entries,
+        &icons,
         pictures,
         Upload::Icon,
-        outcome,
-    );
+    ) {
+        outcome.upload = Some(upload);
+    }
     ui.add_space(layout::ROW_GAP);
 
     // The picture: the built-in one for this prayer, or one from the Images library.
-    let image_entries: Vec<Choice> = pictures
-        .iter()
-        .filter(|p| p.kind == ot_store::library::Kind::Image)
-        .map(|p| Choice {
-            value: p.relative_path.clone(),
-            label: p.label.clone(),
-        })
-        .collect();
-    picture_row(
+    let images = image_entries(pictures);
+    if let Some(upload) = picture_row(
         ui,
         columns,
         "prayer-template-picture",
@@ -1299,11 +1338,12 @@ fn template_block(
         "prayer-template-picture-builtin",
         "settings-library-upload-new",
         &mut state.edit.picture,
-        &image_entries,
+        &images,
         pictures,
         Upload::Image,
-        outcome,
-    );
+    ) {
+        outcome.upload = Some(upload);
+    }
     layout::field_hint(
         ui,
         columns,
@@ -1327,13 +1367,6 @@ fn template_block(
     } else {
         state.edit.sound_mode
     };
-    let sound_name = |sound: &SoundChoice| {
-        if sound.label.trim().is_empty() {
-            ot_i18n::text("settings-library-audio-unnamed")
-        } else {
-            sound.label.clone()
-        }
-    };
     let built_in_sounds = [SoundMode::Chime, SoundMode::Azan, SoundMode::Silent];
     let sound_builtins: Vec<(String, bool)> = built_in_sounds
         .iter()
@@ -1344,13 +1377,7 @@ fn template_block(
             )
         })
         .collect();
-    let sound_entries: Vec<Choice> = sounds
-        .iter()
-        .map(|sound| Choice {
-            value: sound.relative_path.clone(),
-            label: sound_name(sound),
-        })
-        .collect();
+    let sound_choices = sound_entries(sounds);
     let sound_shown = in_library.map_or_else(
         || ot_i18n::text(playing.key()),
         |sound| ellipsize(&sound_name(sound), (columns.field / 9.0) as usize),
@@ -1363,7 +1390,7 @@ fn template_block(
                 width: columns.field,
                 shown: sound_shown,
                 builtins: &sound_builtins,
-                entries: &sound_entries,
+                entries: &sound_choices,
                 current: in_library.map(|sound| sound.relative_path.as_str()),
                 upload: Some(ot_i18n::text("prayer-upload-new-sound")),
             },

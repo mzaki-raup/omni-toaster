@@ -168,9 +168,9 @@ pub fn prayer_before_spec(
 
 /// The toast for a change of weather (FEAT-0069): the new condition's name and
 /// "changed from … to …", or the temperature's move and by how much. Built-in text
-/// in the active language and the condition's own picture; the per-condition
-/// templates (FEAT-0070) come later. A plain toast: it times out, and a pause
-/// holds it back.
+/// in the active language and the condition's own picture, unless the condition's
+/// template (FEAT-0070) chooses its own words, picture, header icon or accent
+/// (FEAT-0089). A plain toast: it times out, and a pause holds it back.
 pub fn weather_spec(
     prefs: &ot_toast::Prefs,
     change: &ot_weather::detect::Change,
@@ -223,6 +223,7 @@ pub fn weather_spec(
         title: own(template.and_then(|t| t.custom_title.as_deref())).unwrap_or(title),
         body: own(template.and_then(|t| t.custom_body.as_deref())).unwrap_or(body),
         app_name: ot_i18n::text("toast-app-name"),
+        icon: template.and_then(|t| t.icon.clone()),
         image: template.and_then(|t| t.image.clone()).or(image),
         accent: template
             .and_then(|t| t.accent_color.as_deref())
@@ -783,6 +784,48 @@ mod tests {
         assert_eq!(
             weather_spec(&prefs, &storm, Some(&blank), None, None),
             built_in
+        );
+    }
+
+    #[test]
+    fn a_conditions_library_icon_and_image_reach_the_toast_and_the_preview_agrees() {
+        // FEAT-0089: a template names one entry of the Icons and Images libraries.
+        use ot_weather::condition::Condition;
+        use ot_weather::detect::{Change, Direction};
+        let _guard = LANGUAGE.lock().unwrap_or_else(|p| p.into_inner());
+        in_language(Language::English);
+        let prefs = ot_toast::Prefs::default();
+        let rain = Change::Condition {
+            from: Condition::Clear,
+            to: Condition::Rain,
+        };
+        let template = Template {
+            weather_key: Some("rain".into()),
+            icon: Some("assets/mark.png".into()),
+            image: Some("assets/rain.png".into()),
+            sound_mode: Some("file".into()),
+            sound: Some("assets/thunder.wav".into()),
+            ..Template::default()
+        };
+        let fire = weather_spec(&prefs, &rain, Some(&template), None, Some("Kuching"));
+        let preview = weather_spec(&prefs, &rain, Some(&template), None, Some("Kuching"));
+        assert_eq!(fire, preview, "one function, so one toast");
+        assert_eq!(fire.content.icon.as_deref(), Some("assets/mark.png"));
+        assert_eq!(fire.content.image.as_deref(), Some("assets/rain.png"));
+        // Without a chosen icon the app's own shows, as before.
+        let plain = weather_spec(&prefs, &rain, None, None, None);
+        assert_eq!(plain.content.icon, None);
+        // A temperature move has no template of its own: the app's header icon.
+        let fall = Change::Temperature {
+            direction: Direction::Fall,
+            delta_c: 6.4,
+            from_c: 31.0,
+            to_c: 24.6,
+            window: jiff::SignedDuration::from_hours(3),
+        };
+        assert_eq!(
+            weather_spec(&prefs, &fall, None, None, None).content.icon,
+            None
         );
     }
 

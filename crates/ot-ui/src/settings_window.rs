@@ -148,6 +148,14 @@ impl LibraryKind {
     }
 }
 
+/// Where an upload started from a template's dropdown is to be chosen when it lands:
+/// the pane and the template (a prayer's key, a weather condition's key) it came from.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum TemplateTarget {
+    Prayer(String),
+    Weather(String),
+}
+
 /// The word for a stored library kind, for a message.
 fn kind_name_key(kind: ot_store::library::Kind) -> &'static str {
     match kind {
@@ -350,7 +358,7 @@ pub struct SettingsWindow {
     /// An upload started from a template's dropdown, and the prayer it was for, so the
     /// entry is chosen there when the library has it. Cleared when the attempt ends
     /// without one, so a later upload from the Libraries pane is never mistaken for it.
-    template_pick: Option<(crate::prayer_pane::Upload, String)>,
+    template_pick: Option<(crate::prayer_pane::Upload, TemplateTarget)>,
     /// The image library, on a thread of its own with its own connection.
     library: crate::library::Library,
     /// A removal waiting for the user's word because something uses the
@@ -1455,7 +1463,8 @@ impl SettingsWindow {
             self.save();
         }
         if let Some(upload) = outcome.upload.take() {
-            self.start_template_upload(upload);
+            let target = TemplateTarget::Prayer(self.prayer.template_prayer_key().to_owned());
+            self.start_template_upload(upload, target);
         }
         // The editor's Preview: the toast a fire would show, from the same
         // function, to the front.
@@ -1532,6 +1541,17 @@ impl SettingsWindow {
                 kind: entry.picture.kind,
             })
             .collect();
+        let sounds: Vec<crate::prayer_pane::SoundChoice> = self
+            .library
+            .audio()
+            .unwrap_or_default()
+            .iter()
+            .map(|entry| crate::prayer_pane::SoundChoice {
+                sha256: entry.picture.sha256.clone(),
+                relative_path: entry.picture.relative_path.clone(),
+                label: entry.picture.label.clone(),
+            })
+            .collect();
         let mut outcome = crate::weather_pane::Outcome::default();
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
@@ -1541,6 +1561,7 @@ impl SettingsWindow {
                     &mut self.weather,
                     &mut self.settings.weather,
                     &pictures,
+                    &sounds,
                     tokens,
                     jiff::Timestamp::now(),
                 );
@@ -1551,8 +1572,19 @@ impl SettingsWindow {
                 service.changed();
             }
         }
-        if outcome.play_sound {
-            self.audio.play(ot_media::Clip::Chime);
+        if let Some(upload) = outcome.upload.take()
+            && let Some(condition) = self.weather.template_condition_key()
+        {
+            self.start_template_upload(upload, TemplateTarget::Weather(condition.to_owned()));
+        }
+        if let Some(template) = outcome.play_sound.take()
+            && let Some(clip) = crate::weather_pane::clip_for(
+                template.sound_mode.as_deref(),
+                template.sound.as_deref(),
+                self.root.path(),
+            )
+        {
+            self.audio.play(clip);
         }
         if outcome.stop_sound {
             self.audio.stop();
@@ -1571,8 +1603,12 @@ impl SettingsWindow {
                 self.weather.place_label(),
             );
             let id = self.toasts.push_first(spec, Instant::now());
-            if template.sound_mode.as_deref() == Some("chime") {
-                self.audio.play(ot_media::Clip::Chime);
+            if let Some(clip) = crate::weather_pane::clip_for(
+                template.sound_mode.as_deref(),
+                template.sound.as_deref(),
+                self.root.path(),
+            ) {
+                self.audio.play(clip);
                 self.sounding.insert(id);
             }
         }
@@ -2570,14 +2606,18 @@ impl SettingsWindow {
         }
     }
 
-    /// "Upload a New …" was chosen in a prayer's template: open the dialog on the importer
-    /// for that kind, and remember where the entry is to be chosen when it arrives.
-    fn start_template_upload(&mut self, upload: crate::prayer_pane::Upload) {
+    /// "Upload a New …" was chosen in a template: open the dialog on the importer for
+    /// that kind, and remember where the entry is to be chosen when it arrives.
+    fn start_template_upload(
+        &mut self,
+        upload: crate::prayer_pane::Upload,
+        target: TemplateTarget,
+    ) {
         use crate::prayer_pane::Upload;
         if self.importer.is_busy() || self.audio_importer.is_busy() {
             return;
         }
-        self.template_pick = Some((upload, self.prayer.template_prayer_key().to_owned()));
+        self.template_pick = Some((upload, target));
         match upload {
             Upload::Icon | Upload::Image => self.importer.start(
                 None,
@@ -2810,8 +2850,14 @@ impl SettingsWindow {
                 place.as_deref(),
             );
             let id = self.toasts.push(spec, Instant::now());
-            if template.as_ref().and_then(|t| t.sound_mode.as_deref()) == Some("chime") {
-                self.audio.play(ot_media::Clip::Chime);
+            if let Some(clip) = template.as_ref().and_then(|template| {
+                crate::weather_pane::clip_for(
+                    template.sound_mode.as_deref(),
+                    template.sound.as_deref(),
+                    self.root.path(),
+                )
+            }) {
+                self.audio.play(clip);
                 self.sounding.insert(id);
             }
             tracing::info!(?change, toast = ?id, "a weather change became a toast");
@@ -2958,8 +3004,15 @@ impl SettingsWindow {
                             // still on the prayer it was started for. A file that was
                             // already in the library arrives the same way, named by the
                             // entry it already was.
-                            if let Some((what, prayer)) = self.template_pick.take() {
-                                self.prayer.template_picked(what, &prayer, relative_path);
+                            if let Some((what, target)) = self.template_pick.take() {
+                                match target {
+                                    TemplateTarget::Prayer(prayer) => {
+                                        self.prayer.template_picked(what, &prayer, relative_path)
+                                    }
+                                    TemplateTarget::Weather(condition) => self
+                                        .weather
+                                        .template_picked(what, &condition, relative_path),
+                                }
                             }
                         }
                     }
