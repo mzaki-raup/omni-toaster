@@ -83,6 +83,34 @@ vulnerable path rather than implying a vulnerability shipped. New dependencies
 get an ADR ([08-decisions.md](08-decisions.md)); pure-Rust and `rustls` are
 preferred over C-bound and OpenSSL alternatives.
 
+## Security review, Phase 8
+
+The threat model above is only worth as much as the code behind it, so Phase 8's
+exit criterion "the security review checklist is complete" was a pass over every
+place untrusted data enters, reading the guard and its test rather than trusting
+the table. Reviewed 2026-11-30 (FEAT-0094); no open finding, one accepted risk.
+
+| Surface | Guard, in the code | Where it is proved |
+|---|---|---|
+| Imported picture | size before read (5 MB), format by **magic bytes** not extension, source **canonicalized** (traversal rejected), stored under a content-hash name, **bounded decode** (4096 × 4096) | `ot_store::assets` and its tests (a 500 MB file, a lying extension, a traversal path, a decompression bomb) |
+| Imported audio | 20 MB before read, format by magic, decode capped at 600 s and bounded frames | `ot_media::audio` and its tests |
+| A decoder that still crashes | importing and decoding happen in the **worker**, so a crash costs a restart, not the app | this phase's supervisor (above) |
+| JAKIM, Open-Meteo, geocoding answers | HTTPS only, response size cap, strict parsing with no `unwrap` on untrusted data, a fallback for every fetch | `ot_net`, `ot_prayer::chain`, `ot_weather::fetch`/parse tests, fixtures |
+| A hostile update | minisign over `manifest.json` before a byte is trusted, then size + SHA-256 per asset, staged and rolled back | `ot_update::verify`/`chain` tests (tampered manifest, substituted and oversize download, replayed version) |
+| User text in SQL | parameterized statements only; no SQL is built by formatting | `ot_store` — queries are literal strings with `params!` |
+| Location | the IP guess is consent-gated and disablable; coordinates are rounded before any weather request | `ot_prayer::chain`, `ot_weather::fetch` tests |
+| Crash reports | local only, never uploaded; version/host/exit/panic and the last 200 log lines; the data root is redacted, and reminder titles, coordinates and file names are not logged in the first place | `ot_core::logging` tests (redaction, no absolute path) |
+| Dependencies | `cargo deny` (advisories, licences, sources) in the gate and CI, plus `cargo audit` in CI | gate |
+
+**Accepted risk:** the exe is not code-signed, so SmartScreen may warn on first
+run; the rsign signature over `manifest.json` and the published SHA-256 sums
+mitigate tampering, and code signing is recorded as an open decision in
+[09-ci-cd-and-releases.md](09-ci-cd-and-releases.md), not silently dropped.
+
+**What this review did not do:** it is a reading of the app's own inputs, not a
+penetration test of Windows or of the libraries; `cargo audit` covers their
+published advisories.
+
 ## Privacy statement for the README
 
 The app is public and MIT licensed, so this is stated plainly where users can

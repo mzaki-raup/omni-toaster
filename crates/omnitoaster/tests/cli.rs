@@ -13,6 +13,15 @@ fn exe() -> &'static Path {
     Path::new(env!("CARGO_BIN_EXE_OmniToaster"))
 }
 
+/// The app's instance guard is per session, not per data folder, so only one
+/// test may start the real app at a time — and since Phase 8 a plain start is
+/// two processes (the supervisor and its worker), which makes the clash real.
+static APP: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
+fn start_app_alone() -> std::sync::MutexGuard<'static, ()> {
+    APP.lock().unwrap_or_else(|poisoned| poisoned.into_inner())
+}
+
 /// Every check name `--self-test` is contracted to print.
 const CHECK_NAMES: &[&str] = &[
     "paths resolve and are writable",
@@ -198,6 +207,7 @@ fn an_unknown_option_is_named_rather_than_ignored() {
 
 #[test]
 fn a_second_instance_bows_out_instead_of_starting() {
+    let _alone = start_app_alone();
     // FEAT-0011. The unit tests can only prove the guard within one process;
     // this is the one that shows a named mutex actually keeps two *processes*
     // apart, which is the whole point — two schedulers would fire every
@@ -267,6 +277,7 @@ fn a_second_instance_bows_out_instead_of_starting() {
 
 #[test]
 fn worker_is_accepted_and_reaches_startup() {
+    let _alone = start_app_alone();
     let temp = tempfile::tempdir().expect("temp dir");
     let output = Command::new(exe())
         .args(["--worker", "--hold-ms", "0", "--data-dir"])
@@ -287,5 +298,114 @@ fn worker_is_accepted_and_reaches_startup() {
     assert!(
         stdout.contains("Data folder:") && stdout.contains("Holding:"),
         "--worker should reach startup: {stdout}"
+    );
+}
+
+#[test]
+fn the_supervisor_spawns_the_worker_and_follows_a_clean_exit() {
+    let _alone = start_app_alone();
+    // Phase 8's two roles: with no flag the process is the supervisor, which
+    // spawns itself with --worker. A clean worker exit is the user's Quit, and
+    // the supervisor must follow it rather than restart.
+    let temp = tempfile::tempdir().expect("temp dir");
+    let data = temp.path().join("data-root");
+    let output = Command::new(exe())
+        .args(["--hold-ms", "0", "--data-dir"])
+        .arg(&data)
+        .output()
+        .expect("run");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "a clean exit should be success:\n{stdout}"
+    );
+    assert!(
+        stdout.contains("Supervisor:"),
+        "the supervisor should say it is watching:\n{stdout}"
+    );
+    assert!(
+        stdout.contains("schema version"),
+        "the worker should have run:\n{stdout}"
+    );
+    assert!(
+        stdout.contains("Data folder:"),
+        "the worker should have reached startup:\n{stdout}"
+    );
+}
+
+#[test]
+fn the_supervisor_restarts_a_crashed_worker_with_the_same_data_dir() {
+    let _alone = start_app_alone();
+    // Phase 8's exit criterion: a forced panic is recovered and logged. The
+    // first worker panics once, the supervisor writes a crash report, waits its
+    // backoff, and starts a second worker that carries on with the same
+    // --data-dir.
+    let temp = tempfile::tempdir().expect("temp dir");
+    let data = temp.path().join("data-root");
+    let marker = temp.path().join("panicked-once");
+    let output = Command::new(exe())
+        .arg("--panic-once")
+        .arg(&marker)
+        .args(["--hold-ms", "0", "--data-dir"])
+        .arg(&data)
+        .output()
+        .expect("run");
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    assert!(
+        output.status.success(),
+        "the restarted worker should exit cleanly:\n{stdout}\n{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let data_folder = format!("Data folder: {}", data.display());
+    assert_eq!(
+        stdout.matches("Data folder:").count(),
+        2,
+        "the worker should have started twice:\n{stdout}"
+    );
+    assert!(
+        stdout.contains(&data_folder),
+        "the same --data-dir should reach the restarted worker:\n{stdout}"
+    );
+    let crash_dir = data.join("logs").join("crash");
+    let reports: Vec<_> = std::fs::read_dir(&crash_dir)
+        .expect("a crash folder")
+        .filter_map(Result::ok)
+        .map(|entry| entry.file_name().to_string_lossy().into_owned())
+        .filter(|name| name.starts_with("supervisor-") && name.ends_with(".txt"))
+        .collect();
+    assert!(
+        !reports.is_empty(),
+        "the supervisor should keep a report: {reports:?}"
+    );
+    // The file is named app.<date>, not app.<date>.log.
+    let log = std::fs::read_dir(data.join("logs"))
+        .expect("a log folder")
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| {
+            path.file_name()
+                .is_some_and(|name| name.to_string_lossy().starts_with("app."))
+        })
+        .filter_map(|path| std::fs::read_to_string(path).ok())
+        .collect::<String>();
+    assert!(log.contains("panic:"), "the panic should be in the log");
+    let reports_text: String = std::fs::read_dir(&crash_dir)
+        .expect("a crash folder")
+        .filter_map(Result::ok)
+        .map(|entry| entry.path())
+        .filter(|path| {
+            !path
+                .file_name()
+                .is_some_and(|name| name.to_string_lossy().starts_with("supervisor-"))
+        })
+        .filter_map(|path| std::fs::read_to_string(path).ok())
+        .collect();
+    assert!(
+        reports_text.contains("deliberate once-only panic"),
+        "the panic message should be in a panic report: {reports_text}"
+    );
+    assert!(
+        log.contains("the supervisor will restart the worker"),
+        "the restart should be in the log"
     );
 }

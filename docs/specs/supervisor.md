@@ -133,3 +133,39 @@ cargo run -p omnitoaster -- --data-dir ./tmp-data
 ## What is implemented (2026-11-08)
 
 Nothing. Phase 0 has not started; this file is the requirement.
+
+**As built (FEAT-0094, 2026-11-30) — the phase's exit criteria are met:**
+
+- **Two roles, one exe** (§3). No flag is the supervisor: it takes the
+  supervisor's instance mutex (`Role::Supervisor`), starts logging, and spawns
+  the same executable with `--worker` plus every argument it was given, so
+  `--data-dir`, `--lang`, `--log-level` and the debug flags reach the worker
+  across every restart. The worker takes `Role::Worker`, opens the database and
+  runs the app. A second launch meets the supervisor's mutex and bows out with
+  the usual notice. Both roles are in `crates/omnitoaster/src/main.rs`; the
+  watchdog itself is `crates/omnitoaster/src/supervisor.rs`.
+- **Restart policy** (§4). A clean worker exit (Quit) ends the supervisor too. A
+  non-zero or signalled exit writes a **worker crash report** —
+  `ot_core::logging::record_worker_crash`, with the exit status, the host, the
+  version and the last 200 log lines, the data root redacted — then restarts
+  after 1, 2, 4, 8, 16 s of backoff. Five crashes inside a sliding ten-minute
+  window stop it: the log says `the worker crashed too often; the supervisor
+  stops` and the user gets the `error-crash-loop` text with the crash folder's
+  path (a message box in a release build, the console when there is one).
+- **Crash capture** (§5). The panic hook was already Phase 0's; the supervisor
+  now adds what it cannot catch — a non-panic exit and its status — to a report
+  file of its own (`logs/crash/supervisor-*.txt`). Reports stay local, are
+  pruned to the newest 20, and carry no reminder titles, coordinates or data
+  paths.
+- **Logging** (§6). Daily files with 14-day retention (already built in Phase 0,
+  `ot_core::logging`), unchanged by this phase.
+- **Debug checks.** `--panic-now` panics the worker every start;
+  `--panic-once <marker>` panics only the first start, leaving the marker behind,
+  so recovery can be watched in the running app without an endless loop. Neither
+  is compiled into a release.
+- **Verification.** Unit tests for the backoff sequence and the sliding window;
+  CLI tests for a clean exit following the worker, and for a crash that is
+  restarted with the same `--data-dir`, the panic report kept and the restart
+  logged. Seen in the running app: a forced panic came back with a crash report
+  and a restarted worker; five forced panics stopped the supervisor with the
+  message and ten reports (five panic, five supervisor).

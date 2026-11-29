@@ -26,6 +26,8 @@ notice-log-location = Log disimpan dalam { $path }.
 # Ditunjukkan apabila salinan kedua dimulakan. Bukan ralat: aplikasi yang
 # diminta pengguna sudah berjalan, jadi salinan kedua berundur dengan senyap.
 notice-already-running = OmniToaster sudah berjalan. Cari ikonnya dalam kawasan pemberitahuan.
+# Ditunjuk apabila penyelia tidak dapat memulakan proses tetingkapnya.
+error-worker-cannot-start = OmniToaster tidak dapat memulakan proses tetingkapnya. Log ada dalam folder logs dalam folder data.
 # $path ialah folder laporan ranap.
 error-crash-loop = OmniToaster berhenti dimulakan semula selepas ranap berulang kali. Laporan ranap ada dalam { $path }.
 

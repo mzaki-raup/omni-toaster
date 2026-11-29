@@ -126,7 +126,7 @@ Refs: BUG-0003
 
 ```
 Version : v0.5.1
-Features : FEAT-0093
+Features : FEAT-0094
 Bugs : BUG-0021
 Change Request : CR-0010
 ```
@@ -182,6 +182,24 @@ Branch `feat/weather-classes`.
 - [x] App: `--data-dir ./tmp-data` — the debug build's Announcements pane lists Automatic, Microsoft David, Microsoft Zira and Microsoft Mark (en-US). Choosing **Microsoft Zira** and pressing Speak Now logged `the time is spoken voice=Microsoft Zira` and the status line said `Spoken by Microsoft Zira.`, the pane's line reading `Microsoft Zira speaks the app's language.`; choosing **Automatic** again and speaking logged `voice=Microsoft David`. **Not made:** a chosen voice in another language (only English voices on this machine — except the Malay fallback, which the FEAT-0093 check covered), and an uninstalled-voice fallback in the pane (unit-tested through `resolve_voice`).
 - [x] Docs: spec §5 (the explicit choice, as built) · CHANGELOG · GOTCHAS (a saved setting the reader never read, and a change signal before the write) · this item
 - **Notes:** English voices here are David, Zira and Mark; no Malay voice, so the wrong-language fallback is exercised too. A deliberate pick in another language is not logged as the “wrong language” fallback: it is the user's choice, and the pane names it. **Released:** v0.32.1 on 2026-11-29 — release run 151 on `1f2e8be` green with the six assets on Forgejo, and the GitHub mirror published its own v0.32.1 from the same commit.
+
+
+### FEAT-0094 · The watchdog supervisor, crash reports and the Phase 8 security review
+
+- **State:** Completed · **Spec:** docs/specs/supervisor.md §3 · §4 · §5 · §6 · docs/06-security-and-privacy.md · ADR-005
+- **Branch:** feat/supervisor
+- **Source:** Phase 8 of the roadmap (docs/07-roadmap.md): a forced panic is recovered and logged, a crash loop stops at the threshold, and the security review checklist is complete
+- [x] Two roles, one exe: with no flag the process is the supervisor, which takes the supervisor mutex and spawns the same exe with `--worker` and every argument it was given, so `--data-dir` (and the debug flags) reach the worker across a restart; a clean exit is Quit and the supervisor follows it out; a second launch still bows out on the supervisor mutex
+- [x] Restart policy: a non-zero or signalled worker exit is a crash — recorded, then restarted after 1, 2, 4, 8, 16 s; a sliding ten-minute window stops it after five, with the `error-crash-loop` text naming the report folder (a message box in a release build, the console when there is one) and the supervisor exits; the crash counter is tested for both a loop and five crashes spread over hours
+- [x] Crash reports: the Phase 0 panic hook, plus `ot_core::logging::record_worker_crash` for a non-panic exit — version, host, exit status, the last 200 log lines, the data root redacted; the newest 20 kept; no reminder titles, coordinates or user paths
+- [x] Log retention: the existing daily files and 14-day sweep are covered by `ot_core`'s tests and stay as they were
+- [x] Security review of imports and external data: a pass over every untrusted input reading the guard and its test — picture magic bytes/size/canonicalization/bounded decode, audio caps, HTTPS and response caps, update signature and hashes, parameterized SQL, rounded coordinates, redacted reports; recorded as a table in docs/06, one accepted risk (unsigned exe)
+- [x] Debug checks: `--panic-now` panics every worker start for the crash loop; `--panic-once <marker>` panics only the first start so recovery can be watched; neither is in a release build
+- [x] Test: backoff sequence and sliding window unit tests; CLI tests that a clean exit follows the worker, and that a crashed worker is restarted with the same `--data-dir`, its panic report kept and the restart logged; the CLI's app-starting tests now share one lock so the per-session instance mutex cannot make them race
+- [x] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test — all passed with no OmniToaster copy running: fmt and clippy clean, 736 tests, deny clean and "6 checks, all ok"
+- [x] App: `--data-dir` in a scratch folder — scratch `--data-dir` with the debug build: **`--panic-once <marker> --data-dir D:\Temp\sup-check\data`** panicked the first worker — `panic: OmniToaster crash report` in the log, a `logs/crash/<time>.txt` panic report and a `supervisor-<time>.txt` worker-crash report — and the supervisor restarted it a second later (two processes alive, the Settings window back): a forced panic recovered and logged. Then **`--panic-now`** crashed five workers in a row: restarts waited 1, 2, 4 and 8 s, then `the worker crashed too often; the supervisor stops crashes=5` and `OmniToaster stopped restarting after repeated crashes. The crash reports are in D:\Temp\sup-loop\data\logs\crash.`, the supervisor gone and ten reports kept (five panic, five supervisor). **Not made:** the release build's message box (this debug build has a console, so the text went to stderr; the key parity test covers the localization), a tray Quit in the running app (the CLI test covers a clean exit and the supervisor following it), and the 14-day log sweep (the `ot_core` tests cover it).
+- [x] Docs: supervisor spec (What is implemented) · docs/06 (the review table) · docs/03 (already described the design; it is now true) · CHECKLIST Phase 8 rows · CHANGELOG · GOTCHAS: nothing new
+- **Notes:** The release build's message box cannot appear in this headless check because the debug build writes to its attached console; the text was seen on stderr and the localized key is tested by key parity. The supervisor's own log lines are in the same file as the worker's, which is what makes one log tail enough for the report.
 
 
 ## v0.8.0 — Done 2026-11-29

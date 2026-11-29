@@ -213,11 +213,11 @@ Last updated: 2026-11-19
 
 | Item | State | Notes |
 |---|---|---|
-| Watchdog supervisor | Pending | Default process spawns `--worker` |
-| Crash-loop protection | Pending | Exponential backoff; stop after 5 crashes in 10 min |
-| Crash reports | Pending | Version, OS build, last 200 log lines, panic message; no personal data |
-| Log retention | Pending | 14 days, configurable |
-| Security review of imports and external data | Pending | Size limits, magic bytes, path canonicalization |
+| Watchdog supervisor | Completed | FEAT-0094: no flag is the supervisor, which spawns the same exe with `--worker` and the same arguments; a clean exit is Quit and ends both, a crash is restarted (`crates/omnitoaster/src/supervisor.rs`, ADR-027's neighbour ADR-005) |
+| Crash-loop protection | Completed | FEAT-0094: sliding ten-minute window, five crashes inside it stop the restart with the `error-crash-loop` text naming the report folder; backoff 1, 2, 4, 8, 16 s; unit tests for the sequence and the window, CLI tests for a recovered crash |
+| Crash reports | Completed | FEAT-0094: the Phase 0 panic hook plus `ot_core::logging::record_worker_crash` for non-panic exits — version, OS, exit, last 200 log lines, data root redacted, newest 20 kept, local only; seen in the app with four reports after one forced panic and ten after five |
+| Log retention | Completed | Phase 0's `ot_core::logging`: daily files, 14-day sweep at startup, newest 20 crash reports; tested in `ot_core` |
+| Security review of imports and external data | Completed | Phase 8, reviewed 2026-11-30: docs/06-security-and-privacy.md's new "Security review, Phase 8" table reads each guard and its test (picture magic/size/decode/path, audio caps, network caps, update signature and hashes, parameterized SQL, rounded coordinates, redacted reports); one accepted risk, the unsigned exe |
 
 ## Phase 9 — Packaging and Release
 > **Exit criteria:** the clean-machine test passes in both languages; reviewer sign-off recorded; terms decision recorded; the release is published with the full asset set; and the updater moves a clean install from the previous release to the current one, refuses a manifest whose signature does not verify, and leaves `OmniToasterData/` intact.

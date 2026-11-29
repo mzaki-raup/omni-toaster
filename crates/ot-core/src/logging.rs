@@ -272,6 +272,45 @@ pub fn install_panic_hook(root: &DataRoot, recent: RecentLines, host: HostInfo) 
     }));
 }
 
+/// Record a worker crash the panic hook could not catch: a non-zero or
+/// signalled exit. The supervisor calls this for every crash so the file holds
+/// the exit status and the log tail even when the worker died without a panic.
+///
+/// Same rules as the panic report: version, host, the last
+/// [`CRASH_LOG_LINES`] lines, and no personal data (the data root is redacted).
+pub fn record_worker_crash(
+    root: &DataRoot,
+    host: &HostInfo,
+    exit: &str,
+    recent: &RecentLines,
+) -> Option<PathBuf> {
+    let crash_dir = root.path().join("logs").join("crash");
+    fs::create_dir_all(&crash_dir).ok()?;
+    let mut report = String::new();
+    let _ = writeln!(report, "OmniToaster worker crash report");
+    let _ = writeln!(
+        report,
+        "when:     {}",
+        jiff::ZonedDateTime::now().strftime("%Y-%m-%d %H:%M:%S %:z")
+    );
+    let _ = writeln!(report, "version:  {}", env!("CARGO_PKG_VERSION"));
+    let _ = writeln!(report, "os:       {}", host.os);
+    let _ = writeln!(report, "worker:   {exit}");
+    let _ = writeln!(report);
+    let _ = writeln!(report, "--- last {CRASH_LOG_LINES} log lines ---");
+    for line in recent.snapshot() {
+        let _ = writeln!(report, "{}", redact(&line, root.path()));
+    }
+    let name = format!(
+        "supervisor-{}.txt",
+        jiff::ZonedDateTime::now().strftime("%Y-%m-%dT%H-%M-%S%.3f")
+    );
+    let path = crash_dir.join(name);
+    fs::write(&path, report).ok()?;
+    prune_crash_reports(&crash_dir);
+    Some(path)
+}
+
 fn build_report(
     info: &std::panic::PanicHookInfo<'_>,
     recent: &RecentLines,
@@ -445,6 +484,29 @@ mod tests {
         assert!(!redacted.contains("someone"), "{redacted}");
         assert!(redacted.contains("<data>"), "{redacted}");
         assert!(redacted.contains("omnitoaster.db"), "{redacted}");
+    }
+
+    #[test]
+    fn a_worker_crash_report_says_the_exit_and_redacts_the_data_root() {
+        let (temp, root) = root();
+        let recent = RecentLines::default();
+        recent.push("the worker was doing a thing".to_string());
+        recent.push(format!("path {}", root.path().display()));
+        let host = HostInfo {
+            os: "Windows 11 test".to_string(),
+        };
+        let path = record_worker_crash(&root, &host, "exit code 101", &recent)
+            .expect("a report is written");
+        let text = fs::read_to_string(&path).expect("readable");
+        assert!(text.contains("OmniToaster worker crash report"), "{text}");
+        assert!(text.contains("exit code 101"), "{text}");
+        assert!(text.contains("the worker was doing a thing"), "{text}");
+        assert!(text.contains("<data>"), "the data root is redacted: {text}");
+        assert!(
+            !text.contains(&root.path().display().to_string()),
+            "no absolute data path: {text}"
+        );
+        let _ = temp;
     }
 
     #[test]
