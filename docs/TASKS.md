@@ -127,7 +127,7 @@ Refs: BUG-0003
 ```
 Version : v0.5.1
 Features : FEAT-0094
-Bugs : BUG-0021
+Bugs : BUG-0022
 Change Request : CR-0010
 ```
 
@@ -199,7 +199,19 @@ Branch `feat/weather-classes`.
 - [x] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test — all passed with no OmniToaster copy running: fmt and clippy clean, 736 tests, deny clean and "6 checks, all ok"
 - [x] App: `--data-dir` in a scratch folder — scratch `--data-dir` with the debug build: **`--panic-once <marker> --data-dir D:\Temp\sup-check\data`** panicked the first worker — `panic: OmniToaster crash report` in the log, a `logs/crash/<time>.txt` panic report and a `supervisor-<time>.txt` worker-crash report — and the supervisor restarted it a second later (two processes alive, the Settings window back): a forced panic recovered and logged. Then **`--panic-now`** crashed five workers in a row: restarts waited 1, 2, 4 and 8 s, then `the worker crashed too often; the supervisor stops crashes=5` and `OmniToaster stopped restarting after repeated crashes. The crash reports are in D:\Temp\sup-loop\data\logs\crash.`, the supervisor gone and ten reports kept (five panic, five supervisor). **Not made:** the release build's message box (this debug build has a console, so the text went to stderr; the key parity test covers the localization), a tray Quit in the running app (the CLI test covers a clean exit and the supervisor following it), and the 14-day log sweep (the `ot_core` tests cover it).
 - [x] Docs: supervisor spec (What is implemented) · docs/06 (the review table) · docs/03 (already described the design; it is now true) · CHECKLIST Phase 8 rows · CHANGELOG · GOTCHAS: nothing new
-- **Notes:** The branch's CI did not run (BUG-0001 occurrence 6: two pushes and a `workflow_dispatch` created no run while the runner was mid-job for another repository), so this merged on the local gate under the path docs/09 now documents, with the release run on `main` as the check. The release build's message box cannot appear in this headless check because the debug build writes to its attached console; the text was seen on stderr and the localized key is tested by key parity. The supervisor's own log lines are in the same file as the worker's, which is what makes one log tail enough for the report.
+- **Notes:** The branch's CI did not run (BUG-0001 occurrence 6: two pushes and a `workflow_dispatch` created no run while the runner was mid-job for another repository), so this merged on the local gate under the path docs/09 now documents, with the release run on `main` as the check. The release build's message box cannot appear in this headless check because the debug build writes to its attached console; the text was seen on stderr and the localized key is tested by key parity. The supervisor's own log lines are in the same file as the worker's, which is what makes one log tail enough for the report. **Released:** v0.33.1 on 2026-11-30 — release run 160 planned it from the branch's own history, and both forges now publish v0.33.1 with the six assets; the earlier v0.33.0 release and tag were withdrawn after the release-commit race now filed as BUG-0021. The branch CI never ran (BUG-0001 occurrence 6) and the first two release attempts failed on the new CLI test, which compared an 8.3 temp spelling with the app's canonical one — fixed forward in `8ff05a8` and then in the release tree.
+
+
+### BUG-0021 · A release can be published with its commit missing from main, and a re-pushed tag republishes
+
+- **State:** Open · **Spec:** docs/09-ci-cd-and-releases.md · **Phase:** 8
+- **Source:** the v0.33.x release churn, 2026-11-30
+- **What happened:** the release run published the tag and the six assets, but its `chore(release)` push was lost because `main` had moved while the job ran (a test-only fix landed): the released commit was beside main, not on it. Then moving the v0.33.0 tag to the equivalent main commit made the tag push trigger a second publish of the *older* version, so the forge's newest release by date was the withdrawn one. The state was repaired by hand: v0.33.0's release and tag were deleted on both forges, v0.33.1 (whose commit now has `main` in its ancestry through a merge) is the only release of the batch, and both forges publish the same v0.33.1 with the same assets.
+- [x] Understand and repair the state: v0.33.0 release and tag withdrawn on both forges; v0.33.1 kept, its commit merged into `main`, version 0.33.1 in the tree
+- [ ] Guard the workflow: the release job refuses to publish when its own commit is not an ancestor of `origin/main` at build time, so a lost push fails loudly instead of shipping an orphan tag
+- [ ] Guard the tag path: a tag push for an already-published version is a no-op, never a republish
+- [ ] Docs: docs/09 records both guards and this incident · this item
+- **Notes:** Both forges were consistent again by the end (v0.33.1, same assets, `main` containing the released commit), which is what the hand repair was for. The branch CI not running is BUG-0001, still Blocked on the forge's dispatch.
 
 
 ## v0.8.0 — Done 2026-11-29

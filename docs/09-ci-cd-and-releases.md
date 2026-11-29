@@ -59,6 +59,21 @@ on entry and two workflows on one commit would destroy each other's files.
 `main` is only reached through a branch `ci.yml` has checked, and `release.yml`
 re-runs the same checks before publishing anything.
 
+
+### A release must belong to `main` (BUG-0021)
+
+A release run published v0.33.0's tag and assets while `main` had moved on:
+the release commit was beside `main`, not on it, so the published tag pointed at
+a commit no branch carried. Moving the tag to the equivalent `main` commit then
+made the Forgejo tag push republish the older version, leaving the forge's newest
+release by date withdrawn. Repaired by hand: the wrong release and tag were
+deleted, the release commit was merged into `main`, and v0.33.1 was the single
+release of the batch.
+
+Two guards are agreed and not yet built (BUG-0021): the release job should refuse
+to publish when its own commit is not an ancestor of `origin/main`, and a tag
+push for an already-published version should be a no-op rather than a republish.
+
 ### When no branch run appears (BUG-0001)
 
 The Forgejo instance in front of this project intermittently accepts a branch
