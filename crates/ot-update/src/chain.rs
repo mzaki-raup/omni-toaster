@@ -10,8 +10,9 @@
 
 use std::collections::HashMap;
 use std::io::{Cursor, Read, Write};
-use std::net::TcpListener;
+use std::net::{TcpListener, TcpStream};
 use std::path::Path;
+use std::sync::Arc;
 
 use minisign::KeyPair;
 use semver::Version;
@@ -30,34 +31,50 @@ use crate::verify::VerifyError;
 fn serve(routes: HashMap<String, Vec<u8>>) -> String {
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
     let base = format!("http://{}", listener.local_addr().expect("addr"));
+    serve_on(listener, routes);
+    base
+}
+
+/// Serve the routes on an already-bound listener, one thread per connection.
+///
+/// The accept loop must never be held up by a client: a connection kept open
+/// after its answer — a pooled keep-alive one can be — once blocked the next
+/// request until the agent's ten-second timeout expired (BUG-0019).
+fn serve_on(listener: TcpListener, routes: HashMap<String, Vec<u8>>) {
+    let routes = Arc::new(routes);
     std::thread::spawn(move || {
-        while let Ok((mut stream, _)) = listener.accept() {
-            let mut raw = Vec::new();
-            let mut chunk = [0u8; 1024];
-            while !raw.windows(4).any(|w| w == b"\r\n\r\n") {
-                match stream.read(&mut chunk) {
-                    Ok(0) | Err(_) => break,
-                    Ok(n) => raw.extend_from_slice(&chunk[..n]),
-                }
-            }
-            let request = String::from_utf8_lossy(&raw).into_owned();
-            let path = request.split_whitespace().nth(1).unwrap_or("/").to_owned();
-            let (status, body) = match routes.get(&path) {
-                Some(body) => ("200 OK", body.clone()),
-                None => ("404 Not Found", Vec::new()),
-            };
-            let mut answer = format!(
-                "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                body.len()
-            )
-            .into_bytes();
-            answer.extend_from_slice(&body);
-            let _ = stream.write_all(&answer);
-            let _ = stream.flush();
-            let _ = stream.read(&mut chunk);
+        while let Ok((stream, _)) = listener.accept() {
+            let routes = Arc::clone(&routes);
+            std::thread::spawn(move || answer(stream, &routes));
         }
     });
-    base
+}
+
+/// Read one request, write its answer, then wait for the client to close.
+fn answer(mut stream: TcpStream, routes: &HashMap<String, Vec<u8>>) {
+    let mut raw = Vec::new();
+    let mut chunk = [0u8; 1024];
+    while !raw.windows(4).any(|w| w == b"\r\n\r\n") {
+        match stream.read(&mut chunk) {
+            Ok(0) | Err(_) => break,
+            Ok(n) => raw.extend_from_slice(&chunk[..n]),
+        }
+    }
+    let request = String::from_utf8_lossy(&raw).into_owned();
+    let path = request.split_whitespace().nth(1).unwrap_or("/").to_owned();
+    let (status, body) = match routes.get(&path) {
+        Some(body) => ("200 OK", body.clone()),
+        None => ("404 Not Found", Vec::new()),
+    };
+    let mut answer = format!(
+        "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    )
+    .into_bytes();
+    answer.extend_from_slice(&body);
+    let _ = stream.write_all(&answer);
+    let _ = stream.flush();
+    let _ = stream.read(&mut chunk);
 }
 
 fn v(text: &str) -> Version {
@@ -85,12 +102,11 @@ fn release_of(
 ) -> Fixture {
     let pair = KeyPair::generate_unencrypted_keypair().expect("a key");
     let public_key = pair.pk.to_box().expect("a box").to_string();
-    // The port is not known until the listener exists, so the manifest is built
-    // from a placeholder and the server started from its final bytes.
+    // The listener fixes the port before the manifest names it, so one bind
+    // serves both: a probe port dropped and later re-bound could be taken by
+    // another test in between.
     let listener = TcpListener::bind("127.0.0.1:0").expect("bind");
     let base = format!("http://{}", listener.local_addr().expect("addr"));
-    drop(listener);
-    let _ = base;
 
     let digest = hex(&Sha256::digest(exe));
     let manifest = |base: &str| {
@@ -100,11 +116,6 @@ fn release_of(
             digest = manifest_digest.clone().unwrap_or(digest.clone()),
         )
     };
-    // Two passes: pick a port by serving, then build routes that name it.
-    let probe = TcpListener::bind("127.0.0.1:0").expect("bind");
-    let port = probe.local_addr().expect("addr").port();
-    drop(probe);
-    let base = format!("http://127.0.0.1:{port}");
     let manifest_bytes = manifest(&base).into_bytes();
     let signature = minisign::sign(
         Some(&pair.pk),
@@ -130,35 +141,7 @@ fn release_of(
     routes.insert("/manifest.json".to_owned(), served_manifest);
     routes.insert("/manifest.json.minisig".to_owned(), signature.into_bytes());
     routes.insert("/OmniToaster.exe".to_owned(), exe.to_vec());
-    // Bind the real server on the chosen port.
-    let listener = TcpListener::bind(format!("127.0.0.1:{port}")).expect("the port is free");
-    std::thread::spawn(move || {
-        while let Ok((mut stream, _)) = listener.accept() {
-            let mut raw = Vec::new();
-            let mut chunk = [0u8; 1024];
-            while !raw.windows(4).any(|w| w == b"\r\n\r\n") {
-                match stream.read(&mut chunk) {
-                    Ok(0) | Err(_) => break,
-                    Ok(n) => raw.extend_from_slice(&chunk[..n]),
-                }
-            }
-            let request = String::from_utf8_lossy(&raw).into_owned();
-            let path = request.split_whitespace().nth(1).unwrap_or("/").to_owned();
-            let (status, body) = match routes.get(&path) {
-                Some(body) => ("200 OK", body.clone()),
-                None => ("404 Not Found", Vec::new()),
-            };
-            let mut answer = format!(
-                "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
-                body.len()
-            )
-            .into_bytes();
-            answer.extend_from_slice(&body);
-            let _ = stream.write_all(&answer);
-            let _ = stream.flush();
-            let _ = stream.read(&mut chunk);
-        }
-    });
+    serve_on(listener, routes);
     let asset = |name: &str| Asset {
         name: name.to_owned(),
         url: format!("{base}/{name}"),
@@ -535,6 +518,41 @@ fn the_staged_path_is_the_running_exes_name_with_dot_new() {
     assert_eq!(
         staged_path(Path::new(r"D:\Apps\OmniToaster\OmniToaster.exe")).expect("path"),
         Path::new(r"D:\Apps\OmniToaster\OmniToaster.exe.new")
+    );
+}
+
+// A client that keeps its connection open — a pooled keep-alive one can — must
+// not stop the server answering anyone else. The release workflow's Tests step
+// once hung here for the whole ten-second timeout: the server accepted one
+// connection at a time, so a held-open one blocked the next request until the
+// agent gave up (BUG-0019).
+#[test]
+fn the_test_server_answers_a_new_connection_while_an_earlier_one_is_still_open() {
+    let mut routes = HashMap::new();
+    routes.insert("/held".to_owned(), b"held".to_vec());
+    let base = serve(routes);
+    let address = base.strip_prefix("http://").expect("the server's address");
+
+    let mut held = std::net::TcpStream::connect(address).expect("connect");
+    held.write_all(b"GET /held HTTP/1.1\r\nHost: test\r\n\r\n")
+        .expect("the first request");
+    let mut answer = [0u8; 64];
+    let _ = held.read(&mut answer).expect("the first answer");
+
+    let mut second = std::net::TcpStream::connect(address).expect("connect");
+    second
+        .set_read_timeout(Some(std::time::Duration::from_secs(5)))
+        .expect("a read timeout");
+    second
+        .write_all(b"GET /held HTTP/1.1\r\nHost: test\r\n\r\n")
+        .expect("the second request");
+    let read = second
+        .read(&mut answer)
+        .expect("the server answers while the first connection is still open");
+    let text = String::from_utf8_lossy(&answer[..read]);
+    assert!(
+        text.contains("200 OK"),
+        "the second connection was answered: {text:?}"
     );
 }
 

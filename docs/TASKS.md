@@ -127,7 +127,7 @@ Refs: BUG-0003
 ```
 Version : v0.5.1
 Features : FEAT-0091
-Bugs : BUG-0019
+Bugs : BUG-0020
 Change Request : CR-0010
 ```
 
@@ -263,6 +263,23 @@ A patch off `main` while FEAT-0072 is open, on `fix/window-icon`.
 - [x] App: debug build on a scratch `--data-dir`: the Settings window's title bar shows the app's icon where it showed the "e". **Not made:** the taskbar button, which uses the same window icon but was not captured (a desktop grab would show other apps)
 - [x] Docs: CHANGELOG · TASKS; GOTCHAS: nothing new
 - **Notes:** The toast windows have no taskbar button and were not changed.
+
+## v0.7.2 — In-Progress
+
+A patch off `main` while v0.8.0's items wait, on `fix/bug-0019-update-chain-flake`.
+
+### BUG-0019 · The release's Tests step fails on the update chain's replayed-release test
+- **State:** Completed · **Spec:** docs/09-ci-cd-and-releases.md · docs/specs/updater.md
+- **Branch:** fix/bug-0019-update-chain-flake
+- **Source:** release run 116 on `main` (`7bbad21`) failed twice at the Tests step, both attempts on `chain::an_old_signed_release_replayed_as_the_latest_is_not_newer` with `left: Err(Network("timeout: global"))`; the same code had passed CI on `feat/prayer-pickers` (run 115)
+- **Verified:** the new test fails on the old server (a five-second read timeout on the second connection) and passes on the new one; `cargo test -p ot-update --lib` 0 failures in 30 runs after
+- [x] Establish the cause: the chain tests' HTTP server accepted one connection at a time and, after answering, read from it until the client closed; a pooled keep-alive connection the client held for a moment blocked the accept loop, so the test's third request waited out the agent's ten-second timeout. The test makes three requests where the others make one or two
+- [x] Test: a client that asks and then holds its connection open must not stop a second connection being answered — `the_test_server_answers_a_new_connection_while_an_earlier_one_is_still_open` fails on the old server (read timeout after five seconds) and passes on the new one
+- [x] Fix: one thread per accepted connection (`serve_on`/`answer`), and `release_of` binds its listener once instead of a probe port it drops and takes again; the file's two copies of the server become one
+- [x] Gate: fmt · clippy -D warnings · `cargo test --workspace --locked -j 4` · deny check · --self-test — all passed, with the owner's installed copy closed so the single-instance tests could take their name: fmt and clippy clean, 688 tests, deny's four passes (two duplicate-crate warnings only), and "6 checks, all ok"
+- [x] App: not applicable — test code only
+- [x] Docs: CHANGELOG · GOTCHAS · TASKS
+- **Notes:** v0.23.0 waits on this: `main` has the prayer pickers merged and the release has published nothing. The failure was in the release job, not the check job, so a green check run on the branch is not the proof — the release run that follows the merge is.
 
 ## v0.7.0 — Planned
 

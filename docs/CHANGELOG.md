@@ -17,6 +17,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 - (nothing yet)
 
+### Fixed
+
+- The release workflow's Tests step can no longer hang on the update chain's test server, which answered one connection at a time and timed the next request out (BUG-0019).
+
 ## 0.22.0 — 2026-11-27
 
 ### Added
