@@ -198,6 +198,17 @@ have.
 - **`ureq` turns a 4xx or 5xx into an error unless told not to.** `http_status_as_error(false)` lets the client read the status itself; e-Solat's 500 has `Content-Type: application/json` and an HTML body, so a message built from the content type would be wrong (FEAT-0052).
 
 ## Audio and Speech
+### A saved setting that nothing read, and a change signal before the write
+
+A field can be stored, shown in a combo, and still never reach the code that
+acts on it: BUG-0020 saved `announcements.voice`, the pane displayed it, and
+`speak_now` always called `choose_voice` by language. Grep for the field being
+**read** on the path that matters, not only written. The second half of the
+same bug was a race: `SettingsWindow::save` told the engine "the settings
+changed" before writing the file, so the reader could load the old value; write
+first, then signal. And a one-shot action (Test) should re-read the settings
+when it runs rather than use the copy its loop read before the change.
+
 ### The windows crate hides WinRT speech behind feature pairs
 
 `SpeechSynthesizer::SynthesizeTextToStreamAsync` is gated on **both**

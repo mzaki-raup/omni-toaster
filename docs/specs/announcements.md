@@ -171,6 +171,12 @@ tag); `synthesize(text, voice)` asks the engine for its stream and reads the
 - **Azan priority** (§7): an announcement is dropped while any clip is playing —
   the Azan above all — never interrupted or mixed. `may_speak` is the whole rule
   and is tested.
+- **The voice the user picks is the voice that speaks** (BUG-0020):
+  `resolve_voice` returns the stored voice when it is still installed, even when
+  its language differs from the app's — a deliberate choice, not the fallback —
+  and only then the language's automatic order; a chosen voice Windows no longer
+  has falls back with a notice in the pane. The engine is told only after the
+  settings file is written, and Speak Now re-reads the settings first.
 - **The pane** (§8): the switch, the schedule, the custom times, the 12/24-hour
   choice, the date choice, the voice list with its state, the chime fallback and
   Speak Now (the Test button), which speaks at once whatever the schedule says;

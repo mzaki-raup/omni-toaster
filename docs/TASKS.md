@@ -127,7 +127,7 @@ Refs: BUG-0003
 ```
 Version : v0.5.1
 Features : FEAT-0093
-Bugs : BUG-0020
+Bugs : BUG-0021
 Change Request : CR-0010
 ```
 
@@ -166,6 +166,22 @@ Branch `feat/weather-classes`.
 - [x] App: `--data-dir ./tmp-data` — scratch `--data-dir`, the debug build in English with `schedule = custom`; **Speak Now** logged `the time is spoken voice=Microsoft David` and `the announcement is spoken text="It is now 21:25."`, with the pane's voice line saying `Microsoft David speaks the app's language.` A **custom time 21:28** then fired on its own — `the time is spoken voice=Microsoft David` and `the announcement is spoken text="It is now 21:28."` — the schedule path, not just the button. **Quiet hours 21:21–21:26** held a 21:24 fire with `an announcement came during quiet hours and was not spoken`, and the pane showed `Held: quiet hours.` In **Bahasa Melayu** (no Malay voice installed), the pane said `Tiada suara untuk bahasa aplikasi; Microsoft David akan menyebutnya dalam bahasa satu lagi.`, and **Sebut Sekarang** logged `no voice for the active language; the announcement is spoken in the other one voice=Microsoft David language=en-US` with `text="Sekarang pukul 21:28."`, the status line repeating `Tiada suara untuk bahasa ini; Microsoft David menyebutnya.` — the Malay template and the wrong-language fallback, both visible. **Not made:** an Azan playing while an announcement was due (the drop is unit-tested through `may_speak` and the drain, not seen live), an announcement with a Malay voice installed (this machine has none), and the audio heard by ear (the log says it played; the room was not the check).
 - [x] Docs: spec (as-built notes in §3, §4, §8, §11 and What is implemented) · **ADR-027** · docs/04 (the pane) · both READMEs · CHANGELOG · CHECKLIST (Phase 7 rows) · GOTCHAS: nothing new
 - **Notes:** The spec's §3 put announcements in the scheduler's queue; an announcement has no history, no snooze and no catch-up, so it runs in its own small engine and the spec records why. Quiet hours live on the Announcements pane because there is no Settings ▸ Notifications pane yet; the spec's §8 says so. No schema change, so no migration. The owner may want the 30 ⋅ 22:00–06:00 defaults and the wind-like thresholds tunable later. **Released:** v0.32.0 on 2026-11-29 — release run 148 on `c99acb2` green with the six assets on Forgejo, and the GitHub mirror published its own v0.32.0 from the same commit.
+
+
+### BUG-0020 · The chosen voice is ignored: the announcement always uses David
+
+- **State:** Completed · **Spec:** docs/specs/announcements.md §5 · §8 · ADR-027
+- **Branch:** fix/announcement-voice
+- **Source:** the owner, 2026-11-29: “why i select other voice than david, it still use david voice for the announcement?”
+- **Cause:** two, together. The engine never looked at the stored `voice` at all: `speak_now` always called `choose_voice` by language, so the settings pane saved a choice nothing read. And `SettingsWindow::save` told the engine the settings had changed **before** writing the file, so even a fixed engine could read the old voice; the Test path then used the settings the loop had read before the change.
+- [x] The chosen voice speaks: `announcement::resolve_voice` returns the stored voice when it is installed (its own deliberate choice, even in another language), else the language's order; `speak_now` uses it, so the pane, the status line and the log all name the voice that actually read it
+- [x] A chosen voice that Windows no longer has falls back to the automatic order and says so in the pane (new `announce-voice-missing` key in both languages); the pane's line under the list is about the voice that will speak, not the automatic one when a choice is set
+- [x] The race is gone: `save` writes the file first and only then tells the engine, and the Test path re-reads the settings before speaking
+- [x] Test: `a_chosen_voice_wins_over_the_language_order_and_a_missing_one_falls_back` (choice wins over language, a missing id falls back, an automatic fallback still reports itself as a fallback)
+- [x] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test — all passed with no OmniToaster copy running: fmt and clippy clean, 730 tests, deny clean and "6 checks, all ok"
+- [x] App: `--data-dir ./tmp-data` — the debug build's Announcements pane lists Automatic, Microsoft David, Microsoft Zira and Microsoft Mark (en-US). Choosing **Microsoft Zira** and pressing Speak Now logged `the time is spoken voice=Microsoft Zira` and the status line said `Spoken by Microsoft Zira.`, the pane's line reading `Microsoft Zira speaks the app's language.`; choosing **Automatic** again and speaking logged `voice=Microsoft David`. **Not made:** a chosen voice in another language (only English voices on this machine — except the Malay fallback, which the FEAT-0093 check covered), and an uninstalled-voice fallback in the pane (unit-tested through `resolve_voice`).
+- [x] Docs: spec §5 (the explicit choice, as built) · CHANGELOG · GOTCHAS (a saved setting the reader never read, and a change signal before the write) · this item
+- **Notes:** English voices here are David, Zira and Mark; no Malay voice, so the wrong-language fallback is exercised too. A deliberate pick in another language is not logged as the “wrong language” fallback: it is the user's choice, and the pane names it.
 
 
 ## v0.8.0 — Done 2026-11-29

@@ -178,6 +178,23 @@ pub fn choose_voice(voices: &[Voice], language: &str) -> VoiceChoice {
     VoiceChoice::None
 }
 
+/// The voice that reads an announcement: the one the user chose in Settings
+/// when it is still installed, otherwise the language's own order. The bool is
+/// true when the choice was the user's own — a deliberately different language
+/// is not the wrong-language fallback, so it is logged as the choice it is.
+pub fn resolve_voice(
+    settings: &AnnouncementSettings,
+    voices: &[Voice],
+    language: &str,
+) -> (VoiceChoice, bool) {
+    if let Some(wanted) = settings.voice.as_deref()
+        && let Some(voice) = voices.iter().find(|voice| voice.id == wanted)
+    {
+        return (VoiceChoice::Matching(voice.clone()), true);
+    }
+    (choose_voice(voices, language), false)
+}
+
 /// Why an announcement was not spoken.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Dropped {
@@ -323,9 +340,11 @@ fn speak_now(
             Vec::new()
         }
     };
-    match choose_voice(&voices, &language) {
+    let (choice, chosen) = resolve_voice(settings, &voices, &language);
+    match choice {
         VoiceChoice::Matching(voice) | VoiceChoice::Other(voice) => {
-            let wrong_language = language_part(&voice.language) != language_part(&language);
+            let wrong_language =
+                !chosen && language_part(&voice.language) != language_part(&language);
             match ot_platform::speech::synthesize(&text, Some(&voice.id)) {
                 Ok(bytes) => {
                     if wrong_language {
@@ -399,6 +418,12 @@ fn serve(
                 if cancel.is_cancelled() {
                     return;
                 }
+                // Read again: the button may be pressed right after a change,
+                // and the settings this loop began with are older (BUG-0020).
+                let settings = data_root
+                    .as_ref()
+                    .and_then(|data_root| ot_core::Settings::load(data_root).ok())
+                    .unwrap_or_default();
                 speak_now(&settings.announcements, Timestamp::now(), &tz, notes);
             }
             Err(std::sync::mpsc::RecvTimeoutError::Timeout) => {
@@ -584,6 +609,34 @@ mod tests {
         assert_eq!(
             choose_voice(&malay, "ms-MY"),
             VoiceChoice::Matching(voice("ms-MY", "Siti"))
+        );
+    }
+
+    #[test]
+    fn a_chosen_voice_wins_over_the_language_order_and_a_missing_one_falls_back() {
+        // BUG-0020: Settings ▸ Announcements lets the user pick a voice, and
+        // that choice must be the one that speaks.
+        let voices = [voice("en-US", "Zira"), voice("en-GB", "George")];
+        let mut settings = AnnouncementSettings {
+            voice: Some("George".to_string()),
+            ..AnnouncementSettings::default()
+        };
+        assert_eq!(
+            resolve_voice(&settings, &voices, "en-US"),
+            (VoiceChoice::Matching(voice("en-GB", "George")), true),
+            "the user's choice, even in another language"
+        );
+        settings.voice = Some("gone".to_string());
+        assert_eq!(
+            resolve_voice(&settings, &voices, "en-US"),
+            (VoiceChoice::Matching(voice("en-US", "Zira")), false),
+            "uninstalled: the automatic order takes over"
+        );
+        settings.voice = None;
+        assert_eq!(
+            resolve_voice(&settings, &[voice("en-US", "Zira")], "ms-MY"),
+            (VoiceChoice::Other(voice("en-US", "Zira")), false),
+            "no choice: the fallback is a fallback"
         );
     }
 
