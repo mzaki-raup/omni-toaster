@@ -56,7 +56,7 @@ header icon, image, accent colour, sound and style overrides — in both languag
 | **Timer** | A countdown from now |
 | **Alarm** | A persistent toast that stays until you act on it, for up to ten minutes |
 | **Payment** and **Appointment** | Offset-before reminders for dated obligations |
-| **Hourly time announcement** | The time spoken aloud in the active language — hourly, every 30 or 15 minutes, start or end of day, or at custom times |
+| **Hourly time announcement** | The time spoken aloud in the active language — hourly, every 30 or 15 minutes, start or end of day, or at custom times — in a voice Windows has for that language, with a notice when it has none, quiet hours, and the Azan always above it |
 
 Reminders are made and edited in Settings ▸ Reminders: a title and details
 in your own words, one of the types above, a date and a time, any number of

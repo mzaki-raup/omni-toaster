@@ -17,6 +17,7 @@ pub mod monitors;
 pub mod motion;
 pub mod process;
 pub mod single_instance;
+pub mod speech;
 pub mod system_events;
 pub mod system_theme;
 pub mod title_bar;

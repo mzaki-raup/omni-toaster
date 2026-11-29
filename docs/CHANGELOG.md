@@ -7,7 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 ## Unreleased
 
-- (nothing yet)
+### Added
+
+- **Time announcements** are spoken aloud in the app's language on hourly, half-hourly, quarter-hourly, start/end of day or custom schedules, through Windows' own voices — the matching voice, the other language with a notice, or the chime with a setup hint — with a 12/24-hour choice, an optional date, Speak Now, quiet hours that also hold weather changes and ordinary reminders, and the Azan never interrupted (Phase 7, FEAT-0093).
 
 ## 0.31.0 — 2026-11-29
 

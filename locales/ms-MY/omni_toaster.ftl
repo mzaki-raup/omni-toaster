@@ -940,6 +940,48 @@ error-import-not-audio = Fail itu bukan klip WAV, MP3 atau Ogg Vorbis, apa jua n
 # Dinyatakan apabila klip audio berjalan lebih daripada sepuluh minit.
 error-import-audio-too-long = Klip itu berjalan lebih daripada sepuluh minit.
 # Nama keadaan cuaca: langit cerah atau kebanyakannya cerah. Dipaparkan dalam Tetapan dan dalam pemberitahuan cuaca.
+# Pengumuman masa yang disebut (Fasa 7). Masa dan tarikh datang daripada pemformat bersama.
+announce-time = Sekarang pukul { $time }.
+announce-time-with-date = Sekarang pukul { $time }, { $date }.
+# Tetapan ▸ Pengumuman (Fasa 7).
+settings-section-announcements = Pengumuman
+announce-enable = Sebut masa dengan kuat
+announce-enable-hint = Masa disebut mengikut jadual di bawah, dalam bahasa aplikasi.
+announce-schedule-label = Jadual
+announce-schedule-hourly = Setiap Jam
+announce-schedule-half-hourly = Setiap 30 Minit
+announce-schedule-quarter-hourly = Setiap 15 Minit
+announce-schedule-start-of-day = Awal Hari
+announce-schedule-end-of-day = Akhir Hari
+announce-schedule-custom = Masa Tersuai
+announce-day-start = Masa Awal Hari
+announce-day-end = Masa Akhir Hari
+announce-custom-label = Masa
+announce-custom-hint = Masa 24 jam dipisahkan koma, contohnya 08:00, 12:30.
+announce-time-hint = JJ:MM
+announce-include-date = Sebut tarikh juga
+announce-voice-label = Suara
+announce-voice-automatic = Automatik (mengikut bahasa)
+announce-voice-matching = { $voice } menyebut dalam bahasa aplikasi.
+announce-voice-other = Tiada suara untuk bahasa aplikasi; { $voice } akan menyebutnya dalam bahasa satu lagi.
+announce-voice-none = Tiada suara dipasang pada Windows ini.
+announce-voice-none-hint = Tambah satu dalam Tetapan ▸ Masa & Bahasa ▸ Pertuturan; denting dimainkan sehingga itu.
+announce-voice-list-error = Suara tidak dapat dibaca: { $reason }
+announce-chime-fallback = Mainkan denting apabila tiada suara
+announce-test-label = Uji
+announce-test = Sebut Sekarang
+announce-test-hint = Disebut serta-merta, walau apa pun jadualnya.
+announce-status-spoken = Disebut oleh { $voice }.
+announce-status-wrong-language = Tiada suara untuk bahasa ini; { $voice } menyebutnya.
+announce-status-busy = Pengumuman digugurkan: ada sesuatu sedang dimainkan.
+announce-status-no-voice = Tiada suara ditemui; denting dimainkan.
+announce-status-no-voice-silent = Tiada suara ditemui, dan pilihan denting dimatikan.
+announce-quiet-hours = Ditahan: waktu senyap.
+settings-quiet-heading = Waktu Senyap
+settings-quiet-enable = Tiada sebutan atau paparan pada waktu malam
+settings-quiet-start = Dari
+settings-quiet-end = Hingga
+settings-quiet-hint = Pengumuman masa, perubahan cuaca dan peringatan biasa menunggu. Azan dan penggera sentiasa diteruskan.
 weather-clear = Cerah
 # Nama keadaan cuaca: separa berawan atau mendung.
 weather-cloudy = Berawan

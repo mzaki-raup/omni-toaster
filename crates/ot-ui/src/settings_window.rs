@@ -61,6 +61,9 @@ pub enum Section {
     /// `docs/11-prayer-and-azan.md`).
     Prayer,
     Weather,
+    /// The spoken time announcements and quiet hours (Phase 7,
+    /// `docs/specs/announcements.md`).
+    Announcements,
     /// Which version this is, and looking for and installing a newer one
     /// (`docs/specs/updater.md` §7).
     Updates,
@@ -77,11 +80,12 @@ impl Section {
             Self::Reminders => "settings-section-reminders",
             Self::Prayer => "settings-section-prayer",
             Self::Weather => "settings-section-weather",
+            Self::Announcements => "settings-section-announcements",
             Self::Updates => "settings-section-updates",
         }
     }
 
-    pub fn all() -> [Self; 8] {
+    pub fn all() -> [Self; 9] {
         [
             Self::General,
             Self::Appearance,
@@ -90,6 +94,7 @@ impl Section {
             Self::Reminders,
             Self::Prayer,
             Self::Weather,
+            Self::Announcements,
             Self::Updates,
         ]
     }
@@ -439,6 +444,17 @@ pub struct SettingsWindow {
     /// The service that polls the weather and says when it changes; `None` until
     /// `run` starts it, and in the layout tests (FEAT-0069).
     weather_service: Option<crate::weather_service::Service>,
+    /// The thread that speaks the time on its schedule; `None` until `run`
+    /// starts it, and in the layout tests (Phase 7).
+    announcement_service: Option<crate::announcement::Service>,
+    /// The voices Windows has, read once when the pane is first shown.
+    announcement_voices: Option<Vec<ot_platform::speech::Voice>>,
+    /// Why the voices could not be listed, if they could not.
+    announcement_voice_error: Option<String>,
+    /// The custom schedule's times as the user is typing them.
+    announcement_custom: String,
+    /// What the announcements last did, for the pane's status line.
+    announcement_status: Option<String>,
     /// Where today's prayer times came from, for the label on a prayer's toast.
     prayer_source: Option<ot_prayer::chain::Source>,
     /// The place the prayer times are for, as a prayer's toast names it
@@ -599,6 +615,11 @@ impl SettingsWindow {
             update_service: None,
             prayer_service: None,
             weather_service: None,
+            announcement_service: None,
+            announcement_voices: None,
+            announcement_voice_error: None,
+            announcement_custom: String::new(),
+            announcement_status: None,
             prayer_source: None,
             prayer_place: None,
             audio: ot_media::Player::start(),
@@ -622,6 +643,9 @@ impl SettingsWindow {
     }
 
     fn save(&mut self) {
+        if let Some(service) = &self.announcement_service {
+            service.changed();
+        }
         match self.settings.save(&self.root) {
             Ok(()) => self.status = Status::Saved,
             Err(error) => {
@@ -2672,6 +2696,15 @@ impl SettingsWindow {
         self.test_icon.as_deref() == Some(path) || self.test_image.as_deref() == Some(path)
     }
 
+    /// Whether quiet hours are on at this moment (Phase 7, spec §6).
+    fn quiet_now(&self) -> bool {
+        crate::announcement::quiet_at(
+            &self.settings.quiet,
+            jiff::Timestamp::now(),
+            &jiff::tz::TimeZone::system(),
+        )
+    }
+
     /// Take the scheduler's fires, at most a channel's worth a frame, so a
     /// burst cannot stall one frame, and turn each into a toast — or, while
     /// notifications are paused, into a `missed` row and no toast
@@ -2727,6 +2760,16 @@ impl SettingsWindow {
                 tracing::info!(
                     reminder = fired.reminder_id,
                     "a reminder fired during a pause"
+                );
+                self.record(fired.reminder_id, fired_at, NotificationAction::Missed);
+                continue;
+            }
+            // Quiet hours hold the non-urgent ones; an Alarm still shows, and
+            // so does every prayer (spec §6).
+            if !crate::reminder_toast::is_urgent(fired.template.as_ref()) && self.quiet_now() {
+                tracing::info!(
+                    reminder = fired.reminder_id,
+                    "a reminder was held by quiet hours"
                 );
                 self.record(fired.reminder_id, fired_at, NotificationAction::Missed);
                 continue;
@@ -2876,6 +2919,10 @@ impl SettingsWindow {
                 tracing::info!("a weather change came during a pause and was not shown");
                 continue;
             }
+            if self.quiet_now() {
+                tracing::info!("a weather change came during quiet hours and was not shown");
+                continue;
+            }
             let spec = crate::reminder_toast::weather_spec(
                 &self.prefs,
                 &change,
@@ -2895,6 +2942,59 @@ impl SettingsWindow {
                 self.sounding.insert(id);
             }
             tracing::info!(?change, toast = ?id, "a weather change became a toast");
+        }
+    }
+
+    /// Take what the announcement engine has to say: speak it, chime it, or
+    /// say why it did not (Phase 7). The Azan always wins: an announcement is
+    /// dropped while any clip is playing, never mixed with it (spec §7).
+    fn drain_announcement_notes(&mut self) {
+        let Some(service) = &self.announcement_service else {
+            return;
+        };
+        for note in service.drain() {
+            match note {
+                crate::announcement::Note::Speak {
+                    text,
+                    bytes,
+                    voice,
+                    wrong_language,
+                } => {
+                    if self.audio.is_playing() {
+                        tracing::info!(
+                            text,
+                            "an announcement was dropped: something is playing (the Azan wins)"
+                        );
+                        self.announcement_status = Some(ot_i18n::text("announce-status-busy"));
+                        continue;
+                    }
+                    self.audio.play(ot_media::Clip::Speech(bytes));
+                    self.announcement_status = Some(if wrong_language {
+                        ot_i18n::text_with(
+                            "announce-status-wrong-language",
+                            &[("voice", voice.clone().into())],
+                        )
+                    } else {
+                        ot_i18n::text_with("announce-status-spoken", &[("voice", voice.into())])
+                    });
+                    tracing::info!(text, "the announcement is spoken");
+                }
+                crate::announcement::Note::NoVoice { text, hint } => {
+                    if hint && !self.audio.is_playing() {
+                        self.audio.play(ot_media::Clip::Chime);
+                    }
+                    self.announcement_status = Some(ot_i18n::text(if hint {
+                        "announce-status-no-voice"
+                    } else {
+                        "announce-status-no-voice-silent"
+                    }));
+                    tracing::info!(text, hint, "no voice was found for the announcement");
+                }
+                crate::announcement::Note::Dropped { reason } => {
+                    self.announcement_status = Some(ot_i18n::text(reason));
+                    tracing::info!(reason, "an announcement was held back");
+                }
+            }
         }
     }
 
@@ -3122,6 +3222,297 @@ impl SettingsWindow {
             ui.label(egui::RichText::new(self.status.text_with_pause(self.pause)).color(colour));
         });
     }
+    /// Settings ▸ Announcements: the spoken time, its voice and the quiet hours
+    /// (Phase 7, docs/specs/announcements.md §8).
+    fn announcements_pane(&mut self, ui: &mut egui::Ui) {
+        let tokens = self.theme.tokens();
+        if self.announcement_voices.is_none() && self.announcement_voice_error.is_none() {
+            match ot_platform::speech::voices() {
+                Ok(voices) => self.announcement_voices = Some(voices),
+                Err(error) => self.announcement_voice_error = Some(error.to_string()),
+            }
+        }
+        let voices = self.announcement_voices.clone().unwrap_or_default();
+        let voice_error = self.announcement_voice_error.clone();
+        let status = self.announcement_status.clone();
+        let mut settings = self.settings.announcements.clone();
+        let mut quiet = self.settings.quiet.clone();
+        let mut custom = if self.announcement_custom.is_empty() {
+            settings.custom_times.join(", ")
+        } else {
+            self.announcement_custom.clone()
+        };
+        let mut changed = false;
+        let mut test = false;
+        egui::ScrollArea::vertical()
+            .auto_shrink([false, false])
+            .show(ui, |ui| {
+                let columns = layout::columns(ui);
+                let schedule = crate::announcement::Schedule::parse(&settings.schedule);
+
+                let mut enabled = settings.enabled;
+                if crate::prayer_pane::wrapped_checkbox(
+                    ui,
+                    columns.label,
+                    &mut enabled,
+                    &ot_i18n::text("announce-enable"),
+                ) {
+                    settings.enabled = enabled;
+                    changed = true;
+                }
+                layout::field_hint(
+                    ui,
+                    columns,
+                    &ot_i18n::text("announce-enable-hint"),
+                    tokens.text_dim,
+                );
+                ui.add_space(layout::ROW_GAP);
+
+                let mut chosen = schedule;
+                layout::labelled_row(
+                    ui,
+                    columns,
+                    &ot_i18n::text("announce-schedule-label"),
+                    |ui| {
+                        egui::ComboBox::from_id_salt("announce-schedule")
+                            .width(columns.field)
+                            .height(layout::field_height(ui) * 7.0)
+                            .selected_text(ot_i18n::text(schedule_key(chosen)))
+                            .show_ui(ui, |ui| {
+                                for option in [
+                                    crate::announcement::Schedule::Hourly,
+                                    crate::announcement::Schedule::HalfHourly,
+                                    crate::announcement::Schedule::QuarterHourly,
+                                    crate::announcement::Schedule::StartOfDay,
+                                    crate::announcement::Schedule::EndOfDay,
+                                    crate::announcement::Schedule::Custom,
+                                ] {
+                                    ui.selectable_value(
+                                        &mut chosen,
+                                        option,
+                                        ot_i18n::text(schedule_key(option)),
+                                    );
+                                }
+                            });
+                    },
+                );
+                if chosen.name() != settings.schedule {
+                    settings.schedule = chosen.name().to_string();
+                    changed = true;
+                }
+                if chosen == crate::announcement::Schedule::StartOfDay
+                    && time_field(ui, columns, "announce-day-start", &mut settings.day_start)
+                {
+                    changed = true;
+                }
+                if chosen == crate::announcement::Schedule::EndOfDay
+                    && time_field(ui, columns, "announce-day-end", &mut settings.day_end)
+                {
+                    changed = true;
+                }
+                if chosen == crate::announcement::Schedule::Custom {
+                    let mut edited = false;
+                    layout::labelled_row(
+                        ui,
+                        columns,
+                        &ot_i18n::text("announce-custom-label"),
+                        |ui| {
+                            edited = ui
+                                .add(
+                                    egui::TextEdit::singleline(&mut custom)
+                                        .desired_width(columns.field)
+                                        .hint_text(ot_i18n::text("announce-time-hint")),
+                                )
+                                .changed();
+                        },
+                    );
+                    if edited {
+                        settings.custom_times = custom
+                            .split(',')
+                            .map(str::trim)
+                            .filter(|part| crate::announcement::clock(part).is_some())
+                            .take(24)
+                            .map(str::to_owned)
+                            .collect();
+                        changed = true;
+                    }
+                    layout::field_hint(
+                        ui,
+                        columns,
+                        &ot_i18n::text("announce-custom-hint"),
+                        tokens.text_dim,
+                    );
+                }
+                ui.add_space(layout::ROW_GAP);
+
+                let mut hour24 = settings.hour24;
+                if crate::prayer_pane::wrapped_checkbox(
+                    ui,
+                    columns.label,
+                    &mut hour24,
+                    &ot_i18n::text("settings-clock-24"),
+                ) {
+                    settings.hour24 = hour24;
+                    changed = true;
+                }
+                let mut include_date = settings.include_date;
+                if crate::prayer_pane::wrapped_checkbox(
+                    ui,
+                    columns.label,
+                    &mut include_date,
+                    &ot_i18n::text("announce-include-date"),
+                ) {
+                    settings.include_date = include_date;
+                    changed = true;
+                }
+                ui.add_space(layout::ROW_GAP);
+
+                // The voice: the list Windows has, and what it means for this
+                // language.
+                let chosen_voice = settings.voice.clone();
+                let shown = chosen_voice
+                    .as_deref()
+                    .and_then(|id| voices.iter().find(|voice| voice.id == id))
+                    .map_or_else(
+                        || ot_i18n::text("announce-voice-automatic"),
+                        |voice| format!("{} ({})", voice.display_name, voice.language),
+                    );
+                let mut picked = chosen_voice.clone();
+                layout::labelled_row(ui, columns, &ot_i18n::text("announce-voice-label"), |ui| {
+                    egui::ComboBox::from_id_salt("announce-voice")
+                        .width(columns.field)
+                        .height(layout::field_height(ui) * 8.0)
+                        .selected_text(shown.clone())
+                        .show_ui(ui, |ui| {
+                            ui.selectable_value(
+                                &mut picked,
+                                None,
+                                ot_i18n::text("announce-voice-automatic"),
+                            );
+                            for voice in &voices {
+                                ui.selectable_value(
+                                    &mut picked,
+                                    Some(voice.id.clone()),
+                                    format!("{} ({})", voice.display_name, voice.language),
+                                );
+                            }
+                        });
+                });
+                if picked != settings.voice {
+                    settings.voice = picked;
+                    changed = true;
+                }
+                let tag = match ot_i18n::current_language() {
+                    Some(ot_i18n::Language::Malay) => "ms-MY",
+                    _ => "en-US",
+                };
+                let voice_line = match &voice_error {
+                    Some(error) => ot_i18n::text_with(
+                        "announce-voice-list-error",
+                        &[("reason", error.clone().into())],
+                    ),
+                    None => match crate::announcement::choose_voice(&voices, tag) {
+                        crate::announcement::VoiceChoice::Matching(voice) => ot_i18n::text_with(
+                            "announce-voice-matching",
+                            &[("voice", voice.display_name.into())],
+                        ),
+                        crate::announcement::VoiceChoice::Other(voice) => ot_i18n::text_with(
+                            "announce-voice-other",
+                            &[("voice", voice.display_name.into())],
+                        ),
+                        crate::announcement::VoiceChoice::None => {
+                            ot_i18n::text("announce-voice-none")
+                        }
+                    },
+                };
+                layout::field_hint(ui, columns, &voice_line, tokens.text_dim);
+                if matches!(
+                    (
+                        &voice_error,
+                        crate::announcement::choose_voice(&voices, tag)
+                    ),
+                    (None, crate::announcement::VoiceChoice::None)
+                ) {
+                    layout::field_hint(
+                        ui,
+                        columns,
+                        &ot_i18n::text("announce-voice-none-hint"),
+                        tokens.text_dim,
+                    );
+                }
+                let mut chime_fallback = settings.chime_fallback;
+                if crate::prayer_pane::wrapped_checkbox(
+                    ui,
+                    columns.label,
+                    &mut chime_fallback,
+                    &ot_i18n::text("announce-chime-fallback"),
+                ) {
+                    settings.chime_fallback = chime_fallback;
+                    changed = true;
+                }
+                ui.add_space(layout::ROW_GAP);
+
+                layout::labelled_row(ui, columns, &ot_i18n::text("announce-test-label"), |ui| {
+                    if ui
+                        .add(
+                            egui::Button::new(ot_i18n::text("announce-test"))
+                                .min_size(egui::vec2(0.0, layout::field_height(ui))),
+                        )
+                        .clicked()
+                    {
+                        test = true;
+                    }
+                });
+                layout::field_hint(
+                    ui,
+                    columns,
+                    &ot_i18n::text("announce-test-hint"),
+                    tokens.text_dim,
+                );
+                if let Some(status) = &status {
+                    layout::field_hint(ui, columns, status, tokens.text_dim);
+                }
+                crate::prayer_pane::rule(ui);
+
+                // Quiet hours: the toasts too, not only the voice (spec §6).
+                ui.label(egui::RichText::new(ot_i18n::text("settings-quiet-heading")).strong());
+                ui.add_space(layout::ROW_GAP);
+                let mut quiet_on = quiet.enabled;
+                if crate::prayer_pane::wrapped_checkbox(
+                    ui,
+                    columns.label,
+                    &mut quiet_on,
+                    &ot_i18n::text("settings-quiet-enable"),
+                ) {
+                    quiet.enabled = quiet_on;
+                    changed = true;
+                }
+                if quiet.enabled
+                    && (time_field(ui, columns, "settings-quiet-start", &mut quiet.start)
+                        || time_field(ui, columns, "settings-quiet-end", &mut quiet.end))
+                {
+                    changed = true;
+                }
+                layout::field_hint(
+                    ui,
+                    columns,
+                    &ot_i18n::text("settings-quiet-hint"),
+                    tokens.text_dim,
+                );
+            });
+        if changed {
+            self.settings.announcements = settings;
+            self.settings.quiet = quiet;
+            self.announcement_custom = custom;
+            self.save();
+        }
+        if test && let Some(service) = &self.announcement_service {
+            service.test();
+        }
+        if self.settings.announcements.enabled {
+            ui.ctx().request_repaint_after(Duration::from_secs(5));
+        }
+    }
 }
 
 /// The question asked before removing something a template still uses, with its two
@@ -3176,6 +3567,39 @@ fn remove_question(
         });
 }
 
+/// The Fluent key naming an announcement schedule.
+fn schedule_key(schedule: crate::announcement::Schedule) -> &'static str {
+    match schedule {
+        crate::announcement::Schedule::Hourly => "announce-schedule-hourly",
+        crate::announcement::Schedule::HalfHourly => "announce-schedule-half-hourly",
+        crate::announcement::Schedule::QuarterHourly => "announce-schedule-quarter-hourly",
+        crate::announcement::Schedule::StartOfDay => "announce-schedule-start-of-day",
+        crate::announcement::Schedule::EndOfDay => "announce-schedule-end-of-day",
+        crate::announcement::Schedule::Custom => "announce-schedule-custom",
+    }
+}
+
+/// One HH:MM text field. Returns whether the text changed.
+fn time_field(
+    ui: &mut egui::Ui,
+    columns: crate::layout::Columns,
+    label_key: &str,
+    text: &mut String,
+) -> bool {
+    let mut changed = false;
+    let hint = ot_i18n::text("announce-time-hint");
+    crate::layout::labelled_row(ui, columns, &ot_i18n::text(label_key), |ui| {
+        changed = ui
+            .add(
+                egui::TextEdit::singleline(text)
+                    .desired_width(columns.field)
+                    .hint_text(hint),
+            )
+            .changed();
+    });
+    changed
+}
+
 impl eframe::App for SettingsWindow {
     /// Fully transparent, for the toast windows: wherever a toast paints
     /// nothing, the desktop shows through (ADR-016). eframe's own default is
@@ -3195,6 +3619,7 @@ impl eframe::App for SettingsWindow {
         self.drain_fires();
         self.drain_prayer_notes();
         self.drain_weather_notes();
+        self.drain_announcement_notes();
         self.drain_update_notes();
         self.drain_book();
         self.handle_tray(ctx);
@@ -3258,6 +3683,7 @@ impl eframe::App for SettingsWindow {
                 Section::Reminders => self.reminders_pane(ui),
                 Section::Prayer => self.prayer_pane(ui),
                 Section::Weather => self.weather_pane(ui),
+                Section::Announcements => self.announcements_pane(ui),
                 Section::Updates => self.updates_pane(ui),
             });
 
@@ -3622,6 +4048,7 @@ pub fn run(
         dev.simulate_pm25,
         dev.simulate_wind,
     ));
+    window.announcement_service = Some(crate::announcement::Service::start(&book_root));
     window.update_service = Some(crate::update_service::Service::start(&book_root));
     window.scheduler = Some(scheduler);
     if dev.test_toast {

@@ -61,7 +61,7 @@ bahasa:
 | **Pemasa** | Kiraan detik dari sekarang |
 | **Penggera** | Toast yang terus dipaparkan sehingga anda bertindak, hingga sepuluh minit |
 | **Bayaran** dan **Temu janji** | Peringatan sebelum masa untuk urusan bertarikh |
-| **Pengumuman masa setiap jam** | Masa disebut dengan suara dalam bahasa aktif — setiap jam, setiap 30 atau 15 minit, pada awal atau akhir hari, atau pada masa tersuai |
+| **Pengumuman masa setiap jam** | Masa disebut dengan suara dalam bahasa aktif — setiap jam, setiap 30 atau 15 minit, pada awal atau akhir hari, atau pada masa tersuai — dengan suara yang ada pada Windows untuk bahasa itu, pemberitahuan bila tiada, waktu senyap, dan Azan sentiasa di atasnya |
 
 Peringatan dibuat dan disunting dalam Tetapan ▸ Peringatan: tajuk dan butiran
 dalam kata-kata anda sendiri, salah satu jenis di atas, tarikh dan masa,

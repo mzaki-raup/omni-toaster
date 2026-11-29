@@ -230,21 +230,26 @@ pub fn format_time(when: &DateTime, prefs: TimePrefs) -> String {
     }
 }
 
-/// Format a date and a time together.
-pub fn format_datetime(when: &DateTime, prefs: TimePrefs) -> String {
+/// Format a date without a time.
+pub fn format_date(when: &DateTime, prefs: TimePrefs) -> String {
     let key = if prefs.month_first {
         "format-date-short-month-first"
     } else {
         "format-date-short"
     };
-    let date = crate::text_with(
+    crate::text_with(
         key,
         &[
             ("day", when.day().to_string().into()),
             ("month", when.month().to_string().into()),
             ("year", when.year().to_string().into()),
         ],
-    );
+    )
+}
+
+/// Format a date and a time together.
+pub fn format_datetime(when: &DateTime, prefs: TimePrefs) -> String {
+    let date = format_date(when, prefs);
     let time = format_time(when, prefs);
 
     crate::text_with(

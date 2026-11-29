@@ -37,6 +37,10 @@ pub enum Clip {
     AzanSubuh,
     /// A clip the user imported: a path inside the data folder.
     File(PathBuf),
+    /// Speech synthesised by `ot_platform::speech`, as its own bytes: WAV, as
+    /// Windows' speech engine makes it (Phase 7, `docs/specs/announcements.md`
+    /// §7 — speech and audio share this one output stream).
+    Speech(Vec<u8>),
 }
 
 enum Command {
@@ -131,6 +135,7 @@ fn open(sink: &rodio::stream::MixerDeviceSink, clip: &Clip) -> Result<rodio::Pla
             let file = File::open(path).map_err(|error| error.to_string())?;
             start_reader(sink, BufReader::new(file))
         }
+        Clip::Speech(bytes) => start_reader(sink, Cursor::new(bytes.clone())),
     }
 }
 

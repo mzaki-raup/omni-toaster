@@ -964,6 +964,48 @@ error-import-not-audio = That file is not a WAV, MP3 or Ogg Vorbis clip, whateve
 # Said when an audio clip runs longer than ten minutes.
 error-import-audio-too-long = That clip runs longer than ten minutes.
 # The name of a weather condition: clear sky or mostly clear. Shown in Settings and in the weather notification.
+# The spoken time announcement (Phase 7). The time and date come from the shared formatter.
+announce-time = It is now { $time }.
+announce-time-with-date = It is now { $time }, { $date }.
+# Settings ▸ Announcements (Phase 7).
+settings-section-announcements = Announcements
+announce-enable = Speak the time aloud
+announce-enable-hint = The time is spoken on the schedule below, in the app's language.
+announce-schedule-label = Schedule
+announce-schedule-hourly = Every Hour
+announce-schedule-half-hourly = Every 30 Minutes
+announce-schedule-quarter-hourly = Every 15 Minutes
+announce-schedule-start-of-day = Start of the Day
+announce-schedule-end-of-day = End of the Day
+announce-schedule-custom = Custom Times
+announce-day-start = Start of Day Time
+announce-day-end = End of Day Time
+announce-custom-label = Times
+announce-custom-hint = Comma-separated 24-hour times, for example 08:00, 12:30.
+announce-time-hint = HH:MM
+announce-include-date = Say the date too
+announce-voice-label = Voice
+announce-voice-automatic = Automatic (by language)
+announce-voice-matching = { $voice } speaks the app's language.
+announce-voice-other = There is no voice for the app's language; { $voice } will read it in the other one.
+announce-voice-none = No voice is installed for this copy of Windows.
+announce-voice-none-hint = Add one in Settings ▸ Time & Language ▸ Speech; the chime plays until then.
+announce-voice-list-error = The voices could not be read: { $reason }
+announce-chime-fallback = Play the chime when there is no voice
+announce-test-label = Test
+announce-test = Speak Now
+announce-test-hint = Speaks at once, whatever the schedule says.
+announce-status-spoken = Spoken by { $voice }.
+announce-status-wrong-language = No voice for this language; { $voice } read it instead.
+announce-status-busy = An announcement was dropped: something is playing.
+announce-status-no-voice = No voice was found; the chime played instead.
+announce-status-no-voice-silent = No voice was found, and the chime fallback is off.
+announce-quiet-hours = Held: quiet hours.
+settings-quiet-heading = Quiet Hours
+settings-quiet-enable = Nothing spoken or shown at night
+settings-quiet-start = From
+settings-quiet-end = To
+settings-quiet-hint = Time announcements, weather changes and ordinary reminders wait. Azan and alarms always come through.
 weather-clear = Clear
 # The name of a weather condition: partly cloudy or overcast.
 weather-cloudy = Cloudy

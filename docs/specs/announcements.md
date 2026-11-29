@@ -24,18 +24,34 @@ custom times. Entries go into the scheduler's queue like anything else
 ([specs/reminders.md](reminders.md)), so they inherit DST and resume handling
 for free.
 
+**As built (FEAT-0093), and why it changed.** An announcement is not a
+reminder: it has no history, no snooze, and a late one is *dropped* (§6), where
+a reminder that came due while the PC was off is listed and caught up. A
+scheduler row would bring the missed-reminder machinery with it and an
+`announcement` trigger through the store for no benefit. So the schedule is one
+small engine of its own (`ot_ui::announcement`): it works the next wall-clock
+time out in the PC's zone with `jiff`, sleeps until then, speaks, and starts
+over; the next time is recomputed when the settings change, and the thread looks
+at the clock at least every 30 seconds, so a laptop that slept wakes to the right
+time rather than to a stale fire. The wall-clock arithmetic gives DST safety the
+same way the scheduler's does.
+
 ## 4. What is spoken
 
 Generated from a Fluent template, never from a formatted string built in code:
 
 ```ftl
-announce-time = Sekarang pukul { $hour } { $minute }.
-announce-time-with-date = Sekarang pukul { $hour } { $minute }, { $date }.
+announce-time = Sekarang pukul { $time }.
+announce-time-with-date = Sekarang pukul { $time }, { $date }.
 ```
 
 12-hour or 24-hour by the user's setting, with an optional date. The values
-come from `ot_i18n::format_datetime`, which is the only function in the app
-that formats a time ([10-i18n.md](../10-i18n.md)).
+come from the shared formatter, which is the only place in the app that formats
+a time or a date ([10-i18n.md](../10-i18n.md)): `format_time` for `$time` and,
+through FEAT-0093, a new `format_date` for `$date`. The spec first wrote
+`$hour` and `$minute`; the built-in templates use the formatted time as one
+value, so the words match the digits the settings pane shows and one formatter
+owns the shape.
 
 ## 5. Voice selection
 
@@ -84,7 +100,10 @@ Settings ▸ Announcements: the schedule, the 12/24-hour choice, whether to
 include the date, the voice (with the detected voices listed and the fallback
 state shown), a **Test** button that speaks immediately, and the chime fallback
 choice. Settings ▸ Notifications holds the quiet-hours range, since it governs
-toasts too.
+toasts too. **As built:** there is no separate Notifications pane yet, so the
+quiet-hours block sits on the Announcements pane under the voice it governs, set
+apart by a rule, and its hint says it holds weather changes and ordinary
+reminders as well as the voice.
 
 ## 9. Fluent keys
 
@@ -113,10 +132,46 @@ cargo run -p omnitoaster -- --data-dir ./tmp-data
 ## 11. Open questions
 
 1. Whether "end of day" should speak a summary (what fired, what is tomorrow)
-   or only the time.
+   or only the time. **Answered (FEAT-0093):** only the time, as this spec says;
+   a summary is a later idea if the owner asks.
 2. Whether the wrong-language notice belongs in a toast or only in the settings
-   status line — a toast per hour would be worse than the problem.
+   status line — a toast per hour would be worse than the problem. **Answered
+   (FEAT-0093):** the status line and the log only; no toast.
 
 ## What is implemented (2026-11-08)
 
 Nothing. Phase 7 has not started; this file is the requirement.
+
+**As built (FEAT-0093, 2026-11-29).** The whole phase:
+
+- **Speech** (`ot_platform::speech`, WinRT `SpeechSynthesizer`, ADR-027).
+  `voices()` lists what Windows has from `AllVoices` (id, display name, language
+tag); `synthesize(text, voice)` asks the engine for its stream and reads the
+  bytes of the WAV it produces, so the clip goes through `ot_media`'s one audio
+  output as `Clip::Speech` and speech and the Azan cannot fight over the device.
+  A build that is not on Windows answers `NotWindows`; nothing panics.
+- **Voice selection** (`ot_ui::announcement::choose_voice`): the voice whose tag
+  matches the active language, then a voice in the other supported language
+  with a visible notice, then none. Driven by the list Windows gives, never a
+  hard-coded name; a wrong-language reading is logged and shown in the pane's
+  status line (§5 step 2), and no voice plays the chime with the setup hint
+  (§5 step 3) when the chime fallback is on.
+- **The schedule** (§3): the engine, as built there. Hourly, half-hourly,
+  quarter-hourly, start and end of day with their own times, or up to 24 custom
+  `HH:MM` times; `next_fire` is tested across a day boundary.
+- **The words** (§4): `announce-time` and `announce-time-with-date` in both
+  languages, from the shared formatter, with the 12/24-hour choice and the date
+  as optional.
+- **Quiet hours** (§6): a start and an end on the Announcements pane — there is
+  no separate Settings ▸ Notifications pane yet, so the range lives beside the
+  voice it governs, and the hint says it holds toasts too. A range crossing
+  midnight is tested; an announcement inside it is dropped, not queued, and
+  weather changes and non-urgent reminders are held the same way. Azan and every
+  Alarm are never suppressed.
+- **Azan priority** (§7): an announcement is dropped while any clip is playing —
+  the Azan above all — never interrupted or mixed. `may_speak` is the whole rule
+  and is tested.
+- **The pane** (§8): the switch, the schedule, the custom times, the 12/24-hour
+  choice, the date choice, the voice list with its state, the chime fallback and
+  Speak Now (the Test button), which speaks at once whatever the schedule says;
+  quiet hours sit below it, set apart by a rule.
