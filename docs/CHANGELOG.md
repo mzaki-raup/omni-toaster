@@ -7,9 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 ## Unreleased
 
+- (nothing yet)
+
+## 0.24.0 — 2026-11-29
+
 ### Added
 
-- Each weather condition's notification can have its own **icon**, **picture** and **sound**, chosen from your Libraries in dropdowns in Settings ▸ Weather (the built-in ones first, "Upload a New …" last, and an upload is chosen straight away). The toast and the Preview both show them, and play the sound the template names (FEAT-0089).
+- Each condition's icon, picture and sound from the libraries (587518b0)
 
 ## 0.23.0 — 2026-11-29
 
