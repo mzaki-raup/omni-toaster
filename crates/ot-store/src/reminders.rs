@@ -749,8 +749,8 @@ impl Store {
 
     /// Save what the user wrote for a condition's template; the same rules as a
     /// prayer's (`None` and empty text are the built-in text). Its sound is
-    /// `chime` or `none`, and `None` is silence. Returns whether the condition
-    /// has a template.
+    /// `chime`, `file` with an imported clip, or `none`; `None` is silence.
+    /// Returns whether the condition has a template.
     pub fn set_weather_template(
         &self,
         condition: &str,
@@ -767,7 +767,8 @@ impl Store {
         let lang = (title.is_some() || body.is_some()).then_some(edit.authored_lang);
         let changed = self.conn.execute(
             "UPDATE category SET custom_title = ?2, custom_body = ?3, accent_color = ?4, \
-             image_id = ?5, authored_lang = ?6, sound_mode = ?7 WHERE weather_key = ?1",
+             image_id = ?5, authored_lang = ?6, sound_mode = ?7, sound_id = ?8, icon_id = ?9 \
+             WHERE weather_key = ?1",
             params![
                 condition,
                 title,
@@ -775,7 +776,9 @@ impl Store {
                 edit.accent,
                 edit.image,
                 lang,
-                edit.sound_mode
+                edit.sound_mode,
+                edit.sound,
+                edit.icon
             ],
         )?;
         Ok(changed == 1)
@@ -1392,6 +1395,46 @@ mod tests {
                 .set_weather_template("hail", &edit("x", None))
                 .expect("saved")
         );
+    }
+
+    #[test]
+    fn a_weather_templates_library_icon_image_and_sound_are_saved_and_read_back() {
+        use crate::library::Kind;
+        let store = Store::open_in_memory().expect("opens");
+        store
+            .add_entry(Kind::Image, "image-sha", "assets/rain.png", 10, "Rain")
+            .expect("the image");
+        store
+            .add_entry(Kind::Icon, "icon-sha", "assets/storm.png", 8, "Storm")
+            .expect("the icon");
+        store
+            .add_entry(
+                Kind::Audio,
+                "audio-sha",
+                "assets/thunder.wav",
+                12,
+                "Thunder",
+            )
+            .expect("the sound");
+        let edit = PrayerTemplateEdit {
+            title: Some("Ribut!".to_owned()),
+            body: None,
+            accent: None,
+            image: Some("image-sha".to_owned()),
+            icon: Some("icon-sha".to_owned()),
+            authored_lang: "ms-MY",
+            sound_mode: Some("file".to_owned()),
+            sound: Some("audio-sha".to_owned()),
+        };
+        assert!(store.set_weather_template("storm", &edit).expect("saved"));
+        let saved = store
+            .template_for_weather("storm")
+            .expect("reads")
+            .expect("a row");
+        assert_eq!(saved.image.as_deref(), Some("assets/rain.png"));
+        assert_eq!(saved.icon.as_deref(), Some("assets/storm.png"));
+        assert_eq!(saved.sound_mode.as_deref(), Some("file"));
+        assert_eq!(saved.sound.as_deref(), Some("assets/thunder.wav"));
     }
 
     #[test]

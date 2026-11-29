@@ -226,15 +226,16 @@ FEAT-0089; the toast items and the Prayer items are independent of it. Branch
 - [x] Docs: spec · README · CHANGELOG · CHECKLIST · GOTCHAS — docs/11 (Template pickers) · docs/05 (migration 010) · toast spec §8.1 · both READMEs · CHANGELOG · GOTCHAS; screenshots: none retaken (the README has no Prayer-template screenshot beyond the whole-pane one, which is listed as stale in `docs/screenshots/README.md`)
 
 ### FEAT-0089 · Each weather condition's own icon, image and sound, from the libraries
-- **State:** Pending · **Spec:** docs/specs/weather.md §6
-- **Branch:** batch/v0.8.0
+- **State:** Completed · **Spec:** docs/specs/weather.md §6
+- **Branch:** feat/weather-pickers
 - **Depends on:** FEAT-0084
 - **Source:** the owner's list of 2026-11-27
-- [ ] Each condition's template gets the same Icon, Image and Sound dropdowns, not only the built-in picture
-- [ ] Test: as FEAT-0088 for a weather template
-- [ ] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test
-- [ ] App: `--data-dir ./tmp-data` — choose them for one condition; the Preview and a simulated change of weather agree
-- [ ] Docs: spec · README · CHANGELOG · CHECKLIST · GOTCHAS
+- [x] Each condition's template gets the same Icon, Image and Sound dropdowns, not only the built-in picture — Icon, Picture and Sound dropdowns in Settings ▸ Weather on the shared `library_picker`; the icon lists Icons then Images, the picture the Images, and the sound lists Silent, Short Chime then the Audio library (the Azan stays the Prayer's); "Upload a New …" is last in each and the upload is chosen at once; `set_weather_template` writes `icon_id` and `sound_id` with the other columns
+- [x] Test: as FEAT-0088 for a weather template — a template saved with a library icon, image and sound reads back and builds a `weather_spec` carrying them for the fire and the Preview (equal); the toast's header icon, body picture and the clip its template plays (`weather_pane::clip_for`: silence, the chime, the library clip, a missing clip as the chime); an upload is chosen in its own dropdown and dropped for another condition; mutation checks on the spec's icon and the store's icon column, each caught; the layout test with the new rows and a long Malay sound name
+- [x] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test — all passed with the owner's installed copy closed so the single-instance tests could take their name: fmt and clippy clean, 693 tests, deny's four passes, and "6 checks, all ok"
+- [x] App: `--data-dir ./tmp-data` — choose them for one condition; the Preview and a simulated change of weather agree — scratch `--data-dir` with the debug build, English, Dark: the Thunderstorm template's Icon, Picture and Sound chosen from library entries in their own dropdowns (App Icon -> "Red storm mark", "Orange storm picture", "Ding ding"); Save Template; Preview Toast showed the red icon in the header and the orange picture, and the log says `playing a clip clip=File(.../assets/t89ding.wav)`; relaunched with `--simulate-weather 95`, the change Clear to Storm fired the same toast - its capture is byte-identical to the Preview's - and the same clip played. **Not made:** hearing the sound, the "Upload a New ..." dialog in this pane (the same picker and importer FEAT-0088 checked in the Prayer pane), Malay and Light/System themes, and a clip removed from the library while chosen
+- [x] Docs: spec · README · CHANGELOG · CHECKLIST · GOTCHAS — docs/specs/weather.md §6 and "What is implemented" · both READMEs · CHANGELOG · CHECKLIST · GOTCHAS; screenshots: none retaken (the README has no Weather-pane screenshot)
+- **Notes:** The last of the batch's three Libraries pickers: FEAT-0086 carries the same rows to the reminder editor.
 
 ### FEAT-0090 · How long a prayer toast stays before it dismisses itself
 - **State:** Pending · **Spec:** docs/specs/toast.md · docs/11-prayer-and-azan.md

@@ -52,9 +52,12 @@ code is a log line rather than an empty toast.
 
 ## 6. Templates
 
-Per condition: image, title, description, accent colour, sound
-([specs/toast.md](toast.md) §8). Built-in default text in both languages, with
-"Use default text" to restore it.
+Per condition: header icon, image, title, description, accent colour and sound
+([specs/toast.md](toast.md) §8). The icon, image and sound are chosen from the
+Libraries (FEAT-0089): the icon and the image are a library entry or the built-in,
+and the sound is silence (the default), the short chime or the user's own clip —
+the Azan is the Prayer's. Built-in default text in both languages, with "Use
+default text" to restore it.
 
 ## 7. Offline and staleness
 
@@ -198,15 +201,30 @@ cargo run -p omnitoaster -- --data-dir ./tmp-data
   template for each condition. The settings are `[weather]` in `settings.toml`, brought
   into range when read. A template is a `category` row with a `weather_key`
   (migration 008 seeds the six; the column dates from migration 003): a title,
-  message, accent colour and picture, each empty meaning the built-in, and a sound
-  that is **silent by default** (a change of weather is not an Azan) or the short
-  chime — the Azan and a clip of the user's own are the Prayer's. Use Default Text
+  message, accent colour, header icon and picture, each empty meaning the built-in,
+  and a sound that is **silent by default** (a change of weather is not an Azan), the
+  short chime or the user's own clip from the Audio library — the Azan is the
+  Prayer's; the pickers are FEAT-0089. Use Default Text
   clears the words; Preview Toast shows what a change to that condition would, from
   the same `weather_spec` the real one uses. A template applies to a change **to**
   its condition; a temperature move has none and says its built-in text. The pane
   reads and writes the store on short-lived threads, drained each frame, and credits
   Open-Meteo at the bottom (CC BY 4.0). The generic words of the template editor are
   the Prayer's keys (`prayer-template-*`, `prayer-sound-*`).
+- **Libraries in the templates (FEAT-0089).** A condition's template also chooses a
+  **header icon** and a picture from the Icons and Images libraries and a **sound** from
+  the Audio one. The icon dropdown lists Icons first and then Images (a header takes
+  either), the picture dropdown lists Images, and each keeps its empty choice — the
+  app's own icon, the condition's built-in picture — first; the sound lists silence,
+  the short chime and then the Audio library. "Upload a New …" is last in every
+  dropdown: the file goes into its library and is chosen there at once, and a file
+  that arrives after the editor has moved on is dropped. The toast's header icon,
+  body picture and played clip come from the template, and the editor's Play Sound
+  and Preview play the same clip a fire would; a clip removed from the library falls
+  back to the chime. The row stores `icon_id` and `sound_id` with the other columns,
+  so removing an entry the weather uses asks first. The six built-in per-condition
+  pictures are not listed as entries (they have no `asset` row, toast spec §8.2);
+  each condition's own picture is the empty choice of the picture dropdown.
 - **The stale marker (FEAT-0071).** The service sends the pane a `Snapshot` (the class,
   the temperature, when it was fetched and its TTL) after each pass, and Settings ▸
   Weather shows it under "Current Weather": fresh weather says "Updated 6 minutes ago.",

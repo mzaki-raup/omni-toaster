@@ -47,13 +47,13 @@ ditulis dalam bahasa Inggeris.
 ## Pemberitahuan
 
 Setiap pemberitahuan ialah satu *kategori* dengan templatnya sendiri — tajuk,
-keterangan, imej, warna aksen, bunyi dan gaya tersendiri — dalam kedua-dua
+keterangan, ikon, imej, warna aksen, bunyi dan gaya tersendiri — dalam kedua-dua
 bahasa:
 
 | Jenis | Fungsinya |
 |---|---|
 | **Azan** | Lima waktu solat harian, serta Syuruk dan Jumaat secara pilihan, dengan tajuk, mesej, warna aksen dan gambar tersendiri bagi setiap waktu, audio bagi setiap waktu dan peringatan sebelum waktu secara pilihan |
-| **Perubahan cuaca** | Dipaparkan apabila keadaan berubah (cerah, berawan, hujan, ribut, salji, kabus) atau suhu melepasi had |
+| **Perubahan cuaca** | Dipaparkan apabila keadaan berubah (cerah, berawan, hujan, ribut, salji, kabus) atau suhu melepasi had, setiap keadaan dengan tajuk, mesej, ikon, gambar dan bunyinya sendiri, dipilih daripada Pustaka anda |
 | **Acara** | Peringatan sekali atau berulang, seperti dalam kalendar |
 | **Tugasan** | Tugasan dengan pencetus sebelum masanya |
 | **Ulang tahun** | Berulang setiap tahun |
