@@ -488,7 +488,8 @@ top.
   that whatever uses it falls back to its default. A confirmed removal deletes the row —
   `ON DELETE SET NULL` clears every reference in the same statement — and then the file.
   A prayer's `sound_mode` stays `file` with no clip, which `clip_for` plays as the
-  chime. An icon has no reminder column, so only a template can use one (FEAT-0088).
+  chime. A template can choose a header icon (FEAT-0088), and a reminder can choose
+one of its own on top of its type's (FEAT-0091).
 - The pickers that choose a picture — the icon and image of every template — choose **from
   the libraries**, with "Upload a New …" at the end of the list so nobody has to leave
   the editor to add one. They are one component, `ot_ui::library_picker`: the built-in

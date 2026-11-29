@@ -3059,8 +3059,9 @@ impl SettingsWindow {
                                                     editor.sound_mode =
                                                         crate::reminder_editor::ReminderSound::File;
                                                 }
-                                                // The reminder editor has no icon row.
-                                                crate::prayer_pane::Upload::Icon => {}
+                                                crate::prayer_pane::Upload::Icon => {
+                                                    editor.icon = Some(relative_path)
+                                                }
                                             }
                                         }
                                     }

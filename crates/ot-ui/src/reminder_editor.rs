@@ -16,8 +16,8 @@ use ot_store::reminders::{
 use crate::layout::{self, Columns};
 use crate::library_picker::{self, Menu, Picked};
 use crate::prayer_pane::{
-    PictureChoice, SoundChoice, Upload, ellipsize, image_entries, picture_row, sound_entries,
-    sound_name, wrapped_checkbox,
+    PictureChoice, SoundChoice, Upload, ellipsize, icon_entries, image_entries, picture_row,
+    sound_entries, sound_name, wrapped_checkbox,
 };
 use crate::theme::Tokens;
 
@@ -39,6 +39,9 @@ pub struct Editor {
     /// The reminder's own picture, a relative path under the data folder, or `None`
     /// for the type's built-in one (FEAT-0086).
     pub image: Option<String>,
+    /// Its own header icon, a relative path under the data folder; `None` is the
+    /// type's icon, then the app's own (FEAT-0091).
+    pub icon: Option<String>,
     /// Its own accent colour, when `accent_on`.
     pub accent_on: bool,
     pub accent: egui::Color32,
@@ -138,6 +141,7 @@ impl Editor {
             title: String::new(),
             body: String::new(),
             image: None,
+            icon: None,
             accent_on: false,
             accent: egui::Color32::from_rgb(0x3b, 0x9e, 0xff),
             sound_mode: ReminderSound::Silent,
@@ -180,6 +184,7 @@ impl Editor {
             title: reminder.draft.title.clone(),
             body: reminder.draft.body.clone().unwrap_or_default(),
             image: reminder.draft.image.clone(),
+            icon: reminder.draft.icon.clone(),
             accent_on: reminder.draft.accent_color.is_some(),
             accent: reminder
                 .draft
@@ -235,6 +240,7 @@ impl Editor {
             body: (!body.is_empty()).then(|| body.to_owned()),
             authored_lang: authored_lang.to_owned(),
             image: self.image.clone(),
+            icon: self.icon.clone(),
             accent_color: self.accent_on.then(|| crate::prayer_pane::hex(self.accent)),
             sound_mode: (self.sound_mode != ReminderSound::Silent)
                 .then(|| self.sound_mode.as_str().to_owned()),
@@ -432,6 +438,25 @@ pub fn editor(
                 });
         },
     );
+    ui.add_space(layout::ROW_GAP);
+
+    // Its own header icon (FEAT-0091): the app's own, or an icon or image from the
+    // libraries, as a template's icon also takes either.
+    let icons = icon_entries(pictures);
+    if let Some(what) = picture_row(
+        ui,
+        columns,
+        "prayer-template-icon",
+        "reminder-icon-picker",
+        "settings-library-none-icon",
+        "prayer-upload-new-icon",
+        &mut editor.icon,
+        &icons,
+        pictures,
+        Upload::Icon,
+    ) {
+        upload = Some(what);
+    }
     ui.add_space(layout::ROW_GAP);
 
     // The reminder's own picture (FEAT-0086): its type's built-in one, or an image
@@ -841,15 +866,17 @@ mod tests {
     }
 
     #[test]
-    fn a_reminders_own_picture_accent_and_sound_round_trip_through_the_editor() {
+    fn a_reminders_own_picture_icon_accent_and_sound_round_trip_through_the_editor() {
         let mut editor = editor_at("2026-12-25T09:30");
         editor.image = Some("assets/meeting.png".to_owned());
+        editor.icon = Some("assets/mark.png".to_owned());
         editor.accent_on = true;
         editor.accent = egui::Color32::from_rgb(0x33, 0x66, 0x99);
         editor.sound_mode = ReminderSound::File;
         editor.sound_file = Some("assets/bell.wav".to_owned());
         let draft = editor.draft(None, "en-US");
         assert_eq!(draft.image.as_deref(), Some("assets/meeting.png"));
+        assert_eq!(draft.icon.as_deref(), Some("assets/mark.png"));
         assert_eq!(draft.accent_color.as_deref(), Some("#336699"));
         assert_eq!(draft.sound_mode.as_deref(), Some("file"));
         assert_eq!(draft.sound.as_deref(), Some("assets/bell.wav"));
@@ -862,6 +889,7 @@ mod tests {
         };
         let back = Editor::from_reminder(&stored, None);
         assert_eq!(back.image.as_deref(), Some("assets/meeting.png"));
+        assert_eq!(back.icon.as_deref(), Some("assets/mark.png"));
         assert!(back.accent_on);
         assert_eq!(back.accent, egui::Color32::from_rgb(0x33, 0x66, 0x99));
         assert_eq!(back.sound_mode, ReminderSound::File);
@@ -878,8 +906,10 @@ mod tests {
         plain.sound_mode = ReminderSound::Silent;
         plain.sound_file = None;
         plain.image = None;
+        plain.icon = None;
         let quiet = plain.draft(None, "en-US");
         assert_eq!(quiet.image, None);
+        assert_eq!(quiet.icon, None);
         assert_eq!(quiet.accent_color, None);
         assert_eq!(quiet.sound_mode, None);
         assert_eq!(quiet.sound, None);
