@@ -362,9 +362,11 @@ fn the_supervisor_restarts_a_crashed_worker_with_the_same_data_dir() {
         2,
         "the worker should have started twice:\n{stdout}"
     );
+    // Case-insensitively: the app canonicalizes the path, and a CI machine's
+    // %TEMP% can be spelled in capitals the filesystem's own case does not use.
     assert!(
-        stdout.contains(&data_folder),
-        "the same --data-dir should reach the restarted worker:\n{stdout}"
+        stdout.to_lowercase().contains(&data_folder.to_lowercase()),
+        "the same --data-dir should reach the restarted worker; expected {data_folder:?}:\n{stdout}"
     );
     let crash_dir = data.join("logs").join("crash");
     let reports: Vec<_> = std::fs::read_dir(&crash_dir)
