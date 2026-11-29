@@ -65,7 +65,7 @@ pub fn round_coordinate(degrees: f64) -> f64 {
 pub fn request_url(base: &str, latitude: f64, longitude: f64) -> Result<String, FetchError> {
     let (latitude, longitude) = rounded_pair(latitude, longitude)?;
     Ok(format!(
-        "{base}?latitude={latitude:.2}&longitude={longitude:.2}&current=temperature_2m,weather_code\
+        "{base}?latitude={latitude:.2}&longitude={longitude:.2}&current=temperature_2m,weather_code,wind_speed_10m\
          &hourly=temperature_2m&past_hours={HISTORY_HOURS}&forecast_hours=1&timezone=GMT"
     ))
 }
@@ -323,6 +323,10 @@ mod tests {
         assert!(
             request.starts_with("GET /v1/forecast?latitude=3.15&longitude=101.69&"),
             "{request}"
+        );
+        assert!(
+            request.contains("current=temperature_2m,weather_code,wind_speed_10m"),
+            "the wind is asked for in the same request: {request}"
         );
         assert!(
             request.contains(&format!("OmniToaster/{}", env!("CARGO_PKG_VERSION"))),

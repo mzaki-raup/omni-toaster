@@ -31,7 +31,7 @@ credentials ([ADR-011](../08-decisions.md)).
 
 | Trigger | Fires when |
 |---|---|
-| Condition change | The condition class changes: clear · cloudy · rain · storm · snow · fog · hazy (the last from the air-quality reading, ADR-025) |
+| Condition change | The condition class changes: clear · cloudy · windy · drizzle · rain · downpour · storm · snow · fog · hazy (windy from the wind reading, hazy from the air-quality one; ADR-026, ADR-025) |
 | Threshold | A temperature move beyond a set delta in a window — a 5 °C drop within 3 hours, say |
 
 A change fires **once**. Flapping between two classes must not produce a toast
@@ -55,6 +55,17 @@ Open-Meteo's air-quality service: PM2.5 at or over 35 µg/m³ is Hazy, unless th
 code is fog — fog wins, because fog is what a person in it sees (ADR-025). It has
 its own `weather-hazy` key in both languages and the built-in `hazy` picture.
 
+**Rain is three words.** The codes already tell drizzle from rain from a
+cloudburst: WMO drizzle and freezing drizzle (51, 53, 55, 56, 57) are **Drizzle**,
+the heavy rain codes and the violent shower (65, 67, 82) are **Downpour**, and the
+rest (61, 63, 66, 80, 81) are **Rain** (ADR-026).
+
+**Wind is not a sky either.** A clear or cloudy sky with the wind at or over
+30 km/h is **Windy** — just under Beaufort 5, when a person first calls the day
+windy. Rain, drizzle, downpour, snow, storms and fog keep their class whatever the
+wind, and a hazy sky stays Hazy; the wind comes in the same forecast request
+(`wind_speed_10m`, km/h) and is cached with it.
+
 ## 6. Templates
 
 Per condition: header icon, image, title, description, accent colour and sound
@@ -75,7 +86,7 @@ default text" to restore it.
 
 ## 8. Data
 
-`weather_cache (location_id, fetched_at, payload_json, pm2_5)` and `location` — see
+`weather_cache (location_id, fetched_at, payload_json, pm2_5, wind_kmh)` and `location` — see
 [05-data-model-and-storage.md](../05-data-model-and-storage.md). The cache is
 disposable: deleting it costs a refetch, never correctness.
 
@@ -125,6 +136,8 @@ cargo run -p omnitoaster -- --data-dir ./tmp-data
 3. Whether 35 µg/m³ is the right haze threshold for Malaysia: it is the WHO's
    24-hour interim target 4 and where haze is first visible, but a user may want
    it tunable, or the Malaysian API reported instead of PM2.5.
+4. Whether 30 km/h is the right wind for Windy: just under Beaufort 5, but a user
+   may want it tunable, or the gust speed reported instead of the mean.
 
 ## What is implemented
 
@@ -153,6 +166,16 @@ cargo run -p omnitoaster -- --data-dir ./tmp-data
   cache, because another place's weather is not this place's; choosing the same place
   again keeps it. Moving the **prayer** place no longer touches it (FEAT-0072: the two
   places are independent). The cache belongs to `location` row 2.
+- **Drizzle, downpour and windy (FEAT-0092, ADR-026).** The rain class is split by
+  the code: `Condition::Drizzle` (51, 53, 55, 56, 57), `Condition::Rain` (61, 63, 66,
+  80, 81) and `Condition::Downpour` (65, 67, 82); `Condition::Windy` is a clear or
+  cloudy sky with `wind_speed_10m` at or over `condition::WINDY_KMH` (30 km/h),
+  read from the same forecast request and cached in `weather_cache.wind_kmh`
+  (migration 015). `condition::with_wind` keeps rain, snow, storms and fog as they
+  are and lets a hazy sky stay Hazy, and `detect` folds it in with the air reading.
+  Three template rows, three keys (Drizzle / Hujan Renyai, Downpour / Hujan Lebat,
+  Windy / Berangin) and the drizzle, downpour and windy pictures; `--simulate-wind`
+  (debug only) makes a fake wind.
 - **Haze (FEAT-0074, ADR-025).** A seventh class, `Condition::Hazy`, read from
   Open-Meteo's air-quality service by a second request each poll:
   `ot_weather::air::parse` reads `current.pm2_5` (size-capped and sanity-ranged),

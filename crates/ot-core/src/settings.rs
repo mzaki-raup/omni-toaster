@@ -82,7 +82,8 @@ pub struct WeatherSettings {
     /// Minutes between polls, within [`WEATHER_POLL_MINUTES`].
     pub poll_minutes: u32,
     /// The condition classes a change **to** notifies about: any of `clear`,
-    /// `cloudy`, `rain`, `storm`, `snow`, `fog` and `hazy`.
+    /// `cloudy`, `windy`, `drizzle`, `rain`, `downpour`, `storm`, `snow`, `fog` and
+    /// `hazy`.
     pub notify_classes: Vec<String>,
     /// Tell about a fall in temperature of `fall_delta_c` whole degrees (°C)
     /// or more within `fall_window_hours`.
@@ -105,9 +106,12 @@ pub const WEATHER_DELTA_C: std::ops::RangeInclusive<u32> = 1..=30;
 /// Over how many hours: the request asks the service for six past hours.
 pub const WEATHER_WINDOW_HOURS: std::ops::RangeInclusive<u32> = 1..=6;
 
-/// The seven classes, by the name the settings file and the service use. Hazy is
-/// read from the air-quality service rather than a weather code (FEAT-0074).
-pub const WEATHER_CLASSES: [&str; 7] = ["clear", "cloudy", "rain", "storm", "snow", "fog", "hazy"];
+/// The ten classes, by the name the settings file and the service use. Windy comes
+/// from the wind reading and hazy from the air-quality one rather than a weather
+/// code (FEAT-0092, FEAT-0074).
+pub const WEATHER_CLASSES: [&str; 10] = [
+    "clear", "cloudy", "windy", "drizzle", "rain", "downpour", "storm", "snow", "fog", "hazy",
+];
 
 impl Default for WeatherSettings {
     fn default() -> Self {

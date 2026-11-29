@@ -967,6 +967,12 @@ error-import-audio-too-long = That clip runs longer than ten minutes.
 weather-clear = Clear
 # The name of a weather condition: partly cloudy or overcast.
 weather-cloudy = Cloudy
+# Wind at or over 30 km/h under a clear or cloudy sky (FEAT-0092).
+weather-windy = Windy
+# The lightest rain: WMO drizzle (FEAT-0092).
+weather-drizzle = Drizzle
+# Heavy rain or a violent shower (FEAT-0092).
+weather-downpour = Downpour
 # The name of a weather condition: drizzle, rain or rain showers.
 weather-rain = Rain
 # The name of a weather condition: a thunderstorm.

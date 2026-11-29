@@ -22,7 +22,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 
-use crate::condition::{Condition, classify, with_air};
+use crate::condition::{Condition, classify, with_air, with_wind};
 use crate::observation::Observation;
 
 /// Which way a temperature moved.
@@ -119,7 +119,8 @@ impl Detector {
         self.last_at = Some(reading.at);
 
         let mut changes = Vec::new();
-        if let Some(change) = self.condition(with_air(classify(reading.code), reading.pm2_5)) {
+        let weather = with_wind(classify(reading.code), reading.wind_kmh);
+        if let Some(change) = self.condition(with_air(weather, reading.pm2_5)) {
             changes.push(change);
         }
         for threshold in thresholds {
@@ -205,6 +206,7 @@ mod tests {
     fn reading(minutes: i64, code: u8) -> Observation {
         Observation {
             pm2_5: None,
+            wind_kmh: None,
             at: at(minutes),
             temperature_c: 25.0,
             code,
@@ -326,6 +328,31 @@ mod tests {
     }
 
     #[test]
+    fn a_wind_change_is_a_condition_change_to_windy() {
+        // FEAT-0092: a clear sky with the wind up is Windy, told once when it
+        // persists.
+        let mut detector = Detector::new();
+        let mut calm = reading(0, 0);
+        calm.wind_kmh = Some(5.0);
+        assert!(detector.observe(&calm, true, &[]).is_empty(), "baseline");
+        let mut windy = reading(15, 0);
+        windy.wind_kmh = Some(40.0);
+        assert!(
+            detector.observe(&windy, true, &[]).is_empty(),
+            "the first sighting is only a candidate"
+        );
+        let mut windy_again = reading(30, 0);
+        windy_again.wind_kmh = Some(40.0);
+        assert_eq!(
+            detector.observe(&windy_again, true, &[]),
+            [Change::Condition {
+                from: Condition::Clear,
+                to: Condition::Windy
+            }]
+        );
+    }
+
+    #[test]
     fn hazy_air_is_a_condition_change_and_fog_still_wins() {
         // FEAT-0074: a clear code with PM2.5 over the threshold is Hazy, told once
         // when it persists; fog wins over the same reading.
@@ -382,6 +409,7 @@ mod tests {
     fn with_history(now_c: f64, history: &[(i64, f64)]) -> Observation {
         Observation {
             pm2_5: None,
+            wind_kmh: None,
             at: at(0),
             temperature_c: now_c,
             code: CLEAR,
@@ -473,6 +501,7 @@ mod tests {
         let mut detector = Detector::new();
         let reading_at = |minutes: i64, now_c: f64, then_c: f64| Observation {
             pm2_5: None,
+            wind_kmh: None,
             at: at(minutes),
             temperature_c: now_c,
             code: CLEAR,
@@ -544,6 +573,7 @@ mod tests {
         let mut detector = Detector::starting_from(Some(Condition::Clear));
         let storm_cold = |minutes: i64| Observation {
             pm2_5: None,
+            wind_kmh: None,
             at: at(minutes),
             temperature_c: 22.0,
             code: STORM,
