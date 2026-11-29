@@ -305,6 +305,11 @@ never overshoots past solid.
   stays until a button is pressed, up to the cap, and one that reaches the
   cap untouched is recorded as `missed` in the history. Every other type
   keeps the display duration.
+- **A prayer's toast** has a duration of its own (FEAT-0090): by default it is
+  persistent as above; Settings ▸ Prayer can instead have every prayer's toast
+  dismiss itself after 3 to 60 seconds, clamped by the model like every other
+  duration. One that dismisses itself does not stop its Azan — the sound plays to
+  its end — while pressing Dismiss still stops it.
 - Hovering pauses the countdown, a persistent toast's included.
 
 ## 7. Placement, DPI and monitors

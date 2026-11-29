@@ -125,7 +125,10 @@ Windows, jadi hampir setiap aspeknya boleh ditetapkan:
   Windows yang dimatikan — memainkan setiap satunya sebagai pudar, dan animasi
   yang jatuh di bawah 30 fps berakhir sebagai pudar
 - **Tempoh paparan:** 3–60 saat (lalai 8), atau kekal bagi jenis yang mendesak,
-  dengan kiraan masa dijeda semasa penuding berada di atas toast
+  dengan kiraan masa dijeda semasa penuding berada di atas toast; toast solat
+  mempunyai tempohnya sendiri dalam Tetapan ▸ Solat — Sehingga Ditutup (lalai)
+  atau 3 hingga 60 saat — dan Azan terus dimainkan sehingga habis apabila toast
+  itu menutup sendiri
 - **Pengepala:** ikon, tajuk, nama aplikasi dan cap masa, masing-masing boleh
   dihidupkan atau dimatikan
 - **Isi:** teks dengan huruf tebal dan condong, serta imej (PNG, JPG atau WebP,

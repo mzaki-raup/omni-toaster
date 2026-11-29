@@ -855,6 +855,17 @@ prayer-notify-hint = Lima waktu solat sehari sentiasa mempunyai pemberitahuan.
 prayer-azan-window-label = Tempoh Solat Terlepas (Minit)
 # Petunjuk di bawah medan itu.
 prayer-azan-window-hint = Solat yang terlepas semasa PC dimatikan disenaraikan jika tidak lebih lama daripada ini. Yang lebih lama digugurkan.
+# Label menu lungsur bagi berapa lama toast solat kekal sebelum menutup sendiri.
+prayer-toast-duration = Tempoh Toast Solat
+# Petunjuk di bawah menu lungsur itu.
+prayer-toast-duration-hint = Berapa lama toast solat kekal sebelum ia menutup sendiri. Azan terus dimainkan sehingga habis.
+# Lalai menu lungsur: toast kekal sehingga Tutup ditekan, hingga had sepuluh minit.
+prayer-toast-until-dismissed = Sehingga Ditutup
+# Pilihan tempoh dalam menu lungsur itu, dalam saat.
+prayer-toast-seconds = { $count ->
+    [one] 1 saat
+   *[other] { $count } saat
+}
 # Label medan bilangan minit sebelum solat peringatannya datang.
 prayer-before-label = Ingatkan Sebelum (Minit)
 # Petunjuk di bawah kotak semak "ingatkan sebelum" bagi setiap solat.

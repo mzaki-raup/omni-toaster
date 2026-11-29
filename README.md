@@ -113,7 +113,9 @@ everything about them is a setting:
   animations" turned off — plays every one as a fade, and an animation that
   falls below 30 fps finishes as one
 - **Duration:** 3–60 seconds (default 8), or persistent for urgent types, with
-  hover pausing the timer
+  hover pausing the timer; a prayer's toast has its own duration in Settings ▸
+  Prayer — Until Dismissed (the default) or 3 to 60 seconds — and an Azan keeps
+  playing to its end when the toast goes by itself
 - **Header:** icon, title, app name and timestamp, each toggleable
 - **Body:** text with bold and italic, plus an image (PNG, JPG or WebP, up to 5 MB)
 - **Actions:** one to three buttons along the bottom — Snooze, Dismiss, Open.

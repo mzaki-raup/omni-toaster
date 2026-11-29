@@ -398,10 +398,13 @@ As built in the scheduler (FEAT-0058, `ot_sched`):
   failed fetch is tried again after 1, 5 and 15 minutes, then at the next check;
   nothing runs until something is due. When nothing can be had the scheduler
   keeps the last times, and the user is told once a day.
-- **The toast.** A prayer's toast is persistent up to the ten-minute cap, has
-  Dismiss and nothing to snooze, and goes to the front of the queue; a pause
-  never holds it back. Quiet hours do not exist yet; when announcements arrive
-  they must leave Azan alone too.
+- **The toast.** A prayer's toast has Dismiss and nothing to snooze, and goes to
+  the front of the queue; a pause never holds it back. By default it is persistent
+  up to the ten-minute cap; **Settings ▸ Prayer ▸ Prayer Toast Duration**
+  (FEAT-0090) can instead have every prayer's toast dismiss itself after 3 to 60
+  seconds — the model clamps the choice — and its sound keeps playing to its end,
+  while Dismiss still stops it. Quiet hours do not exist yet; when announcements
+  arrive they must leave Azan alone too.
 - **The place on the toast** (FEAT-0076). A prayer's toast and its pre-prayer
   reminder name the place the times are for, as the toast's bottom line (FEAT-0083) — the saved place's
   name, with the JAKIM zone code beside it when the times are JAKIM's (fresh or
@@ -416,7 +419,9 @@ As built in the scheduler (FEAT-0058, `ot_sched`):
   the bytes, a bounded decode of the whole clip up to ten minutes) and stored under
   its hash in `assets/`, through the one import path every upload uses
   (`ot_ui::audio_import`, FEAT-0084). The sound starts when the prayer's toast appears and stops when it is
-  dismissed or closes at its cap; Play Sound in Settings lets the user hear it.
+  dismissed, or when a persistent one closes at its cap; a toast given its own
+  duration leaves the sound playing to its end, and Dismiss stops it (FEAT-0090).
+  Play Sound in Settings lets the user hear it.
   One thread owns the one output device, opened on the first clip; a new clip
   replaces the old. Quiet hours and the announcements' own audio come later.
 - **Template pickers** (FEAT-0088). Each prayer's template has three dropdowns on one

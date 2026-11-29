@@ -7,7 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 ## Unreleased
 
-- (nothing yet)
+### Added
+
+- A prayer's toast can have its own **duration** in Settings ▸ Prayer: Until Dismissed (the default, the persistent toast of before) or 3 to 60 seconds, after which it dismisses itself. An Azan keeps playing to its end, and Dismiss still stops it (FEAT-0090).
 
 ## 0.25.0 — 2026-11-29
 
