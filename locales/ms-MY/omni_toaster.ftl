@@ -965,6 +965,7 @@ announce-voice-automatic = Automatik (mengikut bahasa)
 announce-voice-matching = { $voice } menyebut dalam bahasa aplikasi.
 announce-voice-other = Tiada suara untuk bahasa aplikasi; { $voice } akan menyebutnya dalam bahasa satu lagi.
 announce-voice-none = Tiada suara dipasang pada Windows ini.
+announce-voice-missing = Suara yang anda pilih tidak lagi dipasang; suara automatik digunakan.
 announce-voice-none-hint = Tambah satu dalam Tetapan ▸ Masa & Bahasa ▸ Pertuturan; denting dimainkan sehingga itu.
 announce-voice-list-error = Suara tidak dapat dibaca: { $reason }
 announce-chime-fallback = Mainkan denting apabila tiada suara

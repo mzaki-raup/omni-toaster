@@ -643,10 +643,13 @@ impl SettingsWindow {
     }
 
     fn save(&mut self) {
+        let saved = self.settings.save(&self.root);
+        // Only after the file is written, or the engine reads the old one
+        // (BUG-0020: a chosen voice was still David's because of this race).
         if let Some(service) = &self.announcement_service {
             service.changed();
         }
-        match self.settings.save(&self.root) {
+        match saved {
             Ok(()) => self.status = Status::Saved,
             Err(error) => {
                 tracing::warn!(%error, "the settings could not be saved");
@@ -3406,33 +3409,59 @@ impl SettingsWindow {
                     Some(ot_i18n::Language::Malay) => "ms-MY",
                     _ => "en-US",
                 };
-                let voice_line = match &voice_error {
-                    Some(error) => ot_i18n::text_with(
-                        "announce-voice-list-error",
-                        &[("reason", error.clone().into())],
-                    ),
-                    None => match crate::announcement::choose_voice(&voices, tag) {
-                        crate::announcement::VoiceChoice::Matching(voice) => ot_i18n::text_with(
-                            "announce-voice-matching",
-                            &[("voice", voice.display_name.into())],
+                // The line under the list is about the voice that will actually
+                // speak: the chosen one when it is installed, else the
+                // language's automatic one (BUG-0020).
+                let chosen_voice = settings
+                    .voice
+                    .as_deref()
+                    .and_then(|id| voices.iter().find(|voice| voice.id == id).cloned());
+                let missing = settings.voice.is_some() && chosen_voice.is_none();
+                let (voice_line, voice_none) = match (&voice_error, &chosen_voice) {
+                    (Some(error), _) => (
+                        ot_i18n::text_with(
+                            "announce-voice-list-error",
+                            &[("reason", error.clone().into())],
                         ),
-                        crate::announcement::VoiceChoice::Other(voice) => ot_i18n::text_with(
-                            "announce-voice-other",
-                            &[("voice", voice.display_name.into())],
+                        false,
+                    ),
+                    (None, Some(voice)) => (
+                        ot_i18n::text_with(
+                            "announce-voice-matching",
+                            &[("voice", voice.display_name.clone().into())],
+                        ),
+                        false,
+                    ),
+                    (None, None) => match crate::announcement::choose_voice(&voices, tag) {
+                        crate::announcement::VoiceChoice::Matching(voice) => (
+                            ot_i18n::text_with(
+                                "announce-voice-matching",
+                                &[("voice", voice.display_name.into())],
+                            ),
+                            false,
+                        ),
+                        crate::announcement::VoiceChoice::Other(voice) => (
+                            ot_i18n::text_with(
+                                "announce-voice-other",
+                                &[("voice", voice.display_name.into())],
+                            ),
+                            false,
                         ),
                         crate::announcement::VoiceChoice::None => {
-                            ot_i18n::text("announce-voice-none")
+                            (ot_i18n::text("announce-voice-none"), true)
                         }
                     },
                 };
                 layout::field_hint(ui, columns, &voice_line, tokens.text_dim);
-                if matches!(
-                    (
-                        &voice_error,
-                        crate::announcement::choose_voice(&voices, tag)
-                    ),
-                    (None, crate::announcement::VoiceChoice::None)
-                ) {
+                if missing && voice_error.is_none() {
+                    layout::field_hint(
+                        ui,
+                        columns,
+                        &ot_i18n::text("announce-voice-missing"),
+                        tokens.text_dim,
+                    );
+                }
+                if voice_none {
                     layout::field_hint(
                         ui,
                         columns,

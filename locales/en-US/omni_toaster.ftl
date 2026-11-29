@@ -989,6 +989,7 @@ announce-voice-automatic = Automatic (by language)
 announce-voice-matching = { $voice } speaks the app's language.
 announce-voice-other = There is no voice for the app's language; { $voice } will read it in the other one.
 announce-voice-none = No voice is installed for this copy of Windows.
+announce-voice-missing = The voice you chose is not installed any more; the automatic one is used instead.
 announce-voice-none-hint = Add one in Settings ▸ Time & Language ▸ Speech; the chime plays until then.
 announce-voice-list-error = The voices could not be read: { $reason }
 announce-chime-fallback = Play the chime when there is no voice
