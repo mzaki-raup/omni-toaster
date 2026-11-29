@@ -355,9 +355,10 @@ pub struct SettingsWindow {
     /// Which library Settings ▸ Libraries shows, and the importer for its sounds.
     library_kind: LibraryKind,
     audio_importer: crate::audio_import::Importer,
-    /// An upload started from a template's dropdown, and the prayer it was for, so the
-    /// entry is chosen there when the library has it. Cleared when the attempt ends
-    /// without one, so a later upload from the Libraries pane is never mistaken for it.
+    /// An upload started from a template's dropdown, and the pane and template it was
+    /// for, so the entry is chosen there when the library has it. Cleared when the
+    /// attempt ends without one, so a later upload from the Libraries pane is never
+    /// mistaken for it.
     template_pick: Option<(crate::prayer_pane::Upload, TemplateTarget)>,
     /// The image library, on a thread of its own with its own connection.
     library: crate::library::Library,
