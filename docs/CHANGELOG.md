@@ -7,9 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 ## Unreleased
 
+- (nothing yet)
+
+## 0.32.1 — 2026-11-29
+
 ### Fixed
 
-- The voice chosen in Settings ▸ Announcements was ignored: the announcement always used the language's automatic voice. The chosen voice now speaks, a chosen voice that is no longer installed falls back with a notice, and a settings change reaches the engine only after the file is written (BUG-0020).
+- Speak with the voice the user chose (046a534f)
 
 ## 0.32.0 — 2026-11-29
 
