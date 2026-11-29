@@ -18,6 +18,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod self_test;
+mod supervisor;
 mod update_helper;
 
 use std::path::PathBuf;
@@ -49,6 +50,11 @@ const KNOWN_FLAGS: &[&str] = &[
     "--lang",
     #[cfg(debug_assertions)]
     "--panic-now",
+    // Panics the worker once, leaving this file behind, and lets the restarted
+    // worker run: the one way to watch the supervisor recover a crash in the
+    // running app without an endless loop. Debug only.
+    #[cfg(debug_assertions)]
+    "--panic-once",
     // Holds the single-instance guard so a second launch overlaps with the
     // first. Until FEAT-0014 there is no window to keep the process alive, so
     // without this the first copy exits before a second can be started and
@@ -260,7 +266,15 @@ fn main() -> ExitCode {
         }
     };
 
-    logging::install_panic_hook(&root, guard.recent(), host_info());
+    let recent = guard.recent();
+    logging::install_panic_hook(&root, recent.clone(), host_info());
+
+    // One process, two roles (docs/specs/supervisor.md §3): the supervisor only
+    // watches, so it opens no database and prints no banner; everything below
+    // this point is the worker's.
+    if role == Role::Supervisor {
+        return supervisor::run(&args, &root, &recent, host_info());
+    }
 
     // The database is opened after logging, so a migration failure is in the
     // log file rather than only on a console nobody is watching.
@@ -292,6 +306,18 @@ fn main() -> ExitCode {
     #[cfg(debug_assertions)]
     if args.iter().any(|a| a == "--panic-now") {
         panic!("deliberate panic from --panic-now");
+    }
+
+    // A panic that happens only once, so the supervisor's recovery can be
+    // watched: the first worker leaves the marker and dies, the restarted one
+    // finds it and carries on. Debug only.
+    #[cfg(debug_assertions)]
+    if let Ok(Some(marker)) = value_of(&args, "--panic-once") {
+        let marker = std::path::Path::new(&marker);
+        if !marker.exists() {
+            let _ = std::fs::write(marker, b"");
+            panic!("deliberate once-only panic from --panic-once");
+        }
     }
 
     match store.schema_version() {

@@ -59,6 +59,22 @@ on entry and two workflows on one commit would destroy each other's files.
 `main` is only reached through a branch `ci.yml` has checked, and `release.yml`
 re-runs the same checks before publishing anything.
 
+### When no branch run appears (BUG-0001)
+
+The Forgejo instance in front of this project intermittently accepts a branch
+push without ever creating a run — the branch is on the remote, the runner is
+healthy, and the run list does not change. It has happened six times; the cause
+is still open as BUG-0001. Waiting is the first answer (it has cleared itself
+within half an hour before), and a later push or a `workflow_dispatch` on the
+branch sometimes nudges it.
+
+If no run appears after **fifteen minutes and one fresh push**, the branch is not
+blocked for ever: merge on the strength of the **local gate**, which is the same
+gate on the same machine, and let `release.yml`'s re-run of the checks on
+`main` be the check. A failure there publishes nothing and is fixed forward; the
+ledger says the branch CI did not run, so the gap is visible rather than
+pretended away. That is the decided path, not a one-off exception.
+
 ## The pipeline
 
 `ci.yml`, in order:

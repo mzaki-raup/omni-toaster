@@ -29,6 +29,8 @@ notice-log-location = Logs are kept in { $path }.
 # Shown when a second copy is started. Not an error: the app the user asked
 # for is already running, so the second copy bows out quietly.
 notice-already-running = OmniToaster is already running. Look for it in the notification area.
+# Shown when the supervisor cannot start the worker at all.
+error-worker-cannot-start = OmniToaster cannot start its window process. The log is in the data folder's logs folder.
 # $path is the crash report folder.
 error-crash-loop = OmniToaster stopped restarting after repeated crashes. The crash reports are in { $path }.
 

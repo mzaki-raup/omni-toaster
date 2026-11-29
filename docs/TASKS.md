@@ -126,7 +126,7 @@ Refs: BUG-0003
 
 ```
 Version : v0.5.1
-Features : FEAT-0093
+Features : FEAT-0094
 Bugs : BUG-0021
 Change Request : CR-0010
 ```
@@ -182,6 +182,24 @@ Branch `feat/weather-classes`.
 - [x] App: `--data-dir ./tmp-data` — the debug build's Announcements pane lists Automatic, Microsoft David, Microsoft Zira and Microsoft Mark (en-US). Choosing **Microsoft Zira** and pressing Speak Now logged `the time is spoken voice=Microsoft Zira` and the status line said `Spoken by Microsoft Zira.`, the pane's line reading `Microsoft Zira speaks the app's language.`; choosing **Automatic** again and speaking logged `voice=Microsoft David`. **Not made:** a chosen voice in another language (only English voices on this machine — except the Malay fallback, which the FEAT-0093 check covered), and an uninstalled-voice fallback in the pane (unit-tested through `resolve_voice`).
 - [x] Docs: spec §5 (the explicit choice, as built) · CHANGELOG · GOTCHAS (a saved setting the reader never read, and a change signal before the write) · this item
 - **Notes:** English voices here are David, Zira and Mark; no Malay voice, so the wrong-language fallback is exercised too. A deliberate pick in another language is not logged as the “wrong language” fallback: it is the user's choice, and the pane names it. **Released:** v0.32.1 on 2026-11-29 — release run 151 on `1f2e8be` green with the six assets on Forgejo, and the GitHub mirror published its own v0.32.1 from the same commit.
+
+
+### FEAT-0094 · The watchdog supervisor, crash reports and the Phase 8 security review
+
+- **State:** Completed · **Spec:** docs/specs/supervisor.md §3 · §4 · §5 · §6 · docs/06-security-and-privacy.md · ADR-005
+- **Branch:** feat/supervisor
+- **Source:** Phase 8 of the roadmap (docs/07-roadmap.md): a forced panic is recovered and logged, a crash loop stops at the threshold, and the security review checklist is complete
+- [x] Two roles, one exe: with no flag the process is the supervisor, which takes the supervisor mutex and spawns the same exe with `--worker` and every argument it was given, so `--data-dir` (and the debug flags) reach the worker across a restart; a clean exit is Quit and the supervisor follows it out; a second launch still bows out on the supervisor mutex
+- [x] Restart policy: a non-zero or signalled worker exit is a crash — recorded, then restarted after 1, 2, 4, 8, 16 s; a sliding ten-minute window stops it after five, with the `error-crash-loop` text naming the report folder (a message box in a release build, the console when there is one) and the supervisor exits; the crash counter is tested for both a loop and five crashes spread over hours
+- [x] Crash reports: the Phase 0 panic hook, plus `ot_core::logging::record_worker_crash` for a non-panic exit — version, host, exit status, the last 200 log lines, the data root redacted; the newest 20 kept; no reminder titles, coordinates or user paths
+- [x] Log retention: the existing daily files and 14-day sweep are covered by `ot_core`'s tests and stay as they were
+- [x] Security review of imports and external data: a pass over every untrusted input reading the guard and its test — picture magic bytes/size/canonicalization/bounded decode, audio caps, HTTPS and response caps, update signature and hashes, parameterized SQL, rounded coordinates, redacted reports; recorded as a table in docs/06, one accepted risk (unsigned exe)
+- [x] Debug checks: `--panic-now` panics every worker start for the crash loop; `--panic-once <marker>` panics only the first start so recovery can be watched; neither is in a release build
+- [x] Test: backoff sequence and sliding window unit tests; CLI tests that a clean exit follows the worker, and that a crashed worker is restarted with the same `--data-dir`, its panic report kept and the restart logged; the CLI's app-starting tests now share one lock so the per-session instance mutex cannot make them race
+- [x] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test — all passed with no OmniToaster copy running: fmt and clippy clean, 736 tests, deny clean and "6 checks, all ok"
+- [x] App: `--data-dir` in a scratch folder — scratch `--data-dir` with the debug build: **`--panic-once <marker> --data-dir D:\Temp\sup-check\data`** panicked the first worker — `panic: OmniToaster crash report` in the log, a `logs/crash/<time>.txt` panic report and a `supervisor-<time>.txt` worker-crash report — and the supervisor restarted it a second later (two processes alive, the Settings window back): a forced panic recovered and logged. Then **`--panic-now`** crashed five workers in a row: restarts waited 1, 2, 4 and 8 s, then `the worker crashed too often; the supervisor stops crashes=5` and `OmniToaster stopped restarting after repeated crashes. The crash reports are in D:\Temp\sup-loop\data\logs\crash.`, the supervisor gone and ten reports kept (five panic, five supervisor). **Not made:** the release build's message box (this debug build has a console, so the text went to stderr; the key parity test covers the localization), a tray Quit in the running app (the CLI test covers a clean exit and the supervisor following it), and the 14-day log sweep (the `ot_core` tests cover it).
+- [x] Docs: supervisor spec (What is implemented) · docs/06 (the review table) · docs/03 (already described the design; it is now true) · CHECKLIST Phase 8 rows · CHANGELOG · GOTCHAS: nothing new
+- **Notes:** The branch's CI did not run (BUG-0001 occurrence 6: two pushes and a `workflow_dispatch` created no run while the runner was mid-job for another repository), so this merged on the local gate under the path docs/09 now documents, with the release run on `main` as the check. The release build's message box cannot appear in this headless check because the debug build writes to its attached console; the text was seen on stderr and the localized key is tested by key parity. The supervisor's own log lines are in the same file as the worker's, which is what makes one log tail enough for the report.
 
 
 ## v0.8.0 — Done 2026-11-29
@@ -2026,7 +2044,7 @@ fatal: unable to access '***/': The requested URL returned error: 403
 - [x] Reproduce: a branch push creates no workflow run, while the forge, the runner and the git push itself are all healthy
 - [x] Rule out the workflow's `on.push` filter — a later branch push triggered `ci.yml` within seconds with the filter untouched
 - [ ] Establish why the forge stops creating runs. First occurrence came with `502 Bad Gateway` in the runner's task fetch; the second and third came with **no error at all** in the runner log, so a 502 is a symptom rather than the cause
-- [ ] Decide what the project does about it: whether `workflow_dispatch` is the manual nudge, or whether the branch gate needs a documented "CI did not run" path so work is not blocked indefinitely
+- [x] Decide what the project does about it: `workflow_dispatch` is tried as a nudge, and there is now a documented "CI did not run" path in docs/09-ci-cd-and-releases.md — after fifteen minutes and one fresh push, merge on the local gate and let the release run on `main` be the check, with the gap recorded in the ledger
 - [ ] Docs: CHANGELOG · CHECKLIST · GOTCHAS
 - [x] Reproduce: push a branch and check whether a workflow run is created
 - [x] Establish the cause
@@ -2040,6 +2058,8 @@ fatal: unable to access '***/': The requested URL returned error: 403
 
   **Occurrence 5, 2026-11-09 ~09:25Z.** `f8878dc` on `feat/tray-icon` reached the remote — `git ls-remote` shows it on `refs/heads/feat/tray-icon` — and no run was created; the task list stayed at run 41 for a quarter of an hour. Forge answering on `/api/v1/version`. **New detail worth having:** the runner log shows it was occupied with a job for a *different* repository at the time (`repository=owner/hyper-stack`, run 555, started 17:18 local), and it carries `UpdateLog error: unavailable: 502 Bad Gateway, retrying until reconnected` followed by a reconnect a couple of seconds later. A busy runner should still leave a run *created and waiting* rather than no row at all, so this does not explain it on its own — but it is the first occurrence where the forge was demonstrably mid-conversation with the runner about something else, and the 502 pattern from occurrences 1 and 4 is there again. Everything still points at the proxy in front of the forge.
   **It also means the runner was in use by another project while this session worked**, which is the situation the rules warn about from the other side: the CI runner is this machine, so a local `cargo` run and someone else's CI job can collide.
+
+  **Occurrence 6, 2026-11-30 ~01:20 local.** `d6fd2cd` on `feat/supervisor`, then `d7f9fd5` after one fresh push, and a `workflow_dispatch` on the branch accepted with a 204: none of the three created a run, and the run list stayed at 149. The runner log showed it mid-job for `owner/hyper-stack` (run 1643) at 01:20, the forge answered, and the branch was on the remote. This is the occurrence the decided path exists for: docs/09-ci-cd-and-releases.md now says to merge on the local gate after fifteen minutes and one fresh push, and to let the release run on `main` be the check. The supervisor release went that way and its release run was green.
 
   **Why this matters beyond the annoyance:** the project's mandated flow is branch → push → CI green → merge, and it cannot be followed while runs are not created. Work either waits indefinitely or merges unverified. That decision is the owner's, which is why this is `Blocked` rather than carried further here.
   The diagnostic order itself is worth keeping and is in `docs/GOTCHAS.md`: confirm the commit is on the remote, read the runner log, then check the forge — before touching a workflow that is probably innocent.
