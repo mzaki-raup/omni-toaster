@@ -14,6 +14,11 @@ use ot_store::reminders::{
 };
 
 use crate::layout::{self, Columns};
+use crate::library_picker::{self, Menu, Picked};
+use crate::prayer_pane::{
+    PictureChoice, SoundChoice, Upload, ellipsize, image_entries, picture_row, sound_entries,
+    sound_name, wrapped_checkbox,
+};
 use crate::theme::Tokens;
 
 /// The most an offset's amount may be: 999 minutes, hours, days or weeks.
@@ -31,6 +36,16 @@ pub struct Editor {
     pub id: Option<i64>,
     pub title: String,
     pub body: String,
+    /// The reminder's own picture, a relative path under the data folder, or `None`
+    /// for the type's built-in one (FEAT-0086).
+    pub image: Option<String>,
+    /// Its own accent colour, when `accent_on`.
+    pub accent_on: bool,
+    pub accent: egui::Color32,
+    /// Its own sound; silence is the default, as it always was.
+    pub sound_mode: ReminderSound,
+    /// The clip's relative path under the data folder.
+    pub sound_file: Option<String>,
     /// A key of `ot_store::reminders::REMINDER_TYPES`.
     pub type_key: &'static str,
     pub date: Date,
@@ -62,6 +77,46 @@ pub enum Field {
     When,
 }
 
+/// Which sound a reminder plays: silence (the default, and the old behaviour: a
+/// reminder was always silent), the short chime, or the user's own clip from the
+/// Audio library.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ReminderSound {
+    #[default]
+    Silent,
+    Chime,
+    File,
+}
+
+impl ReminderSound {
+    const ALL: [Self; 3] = [Self::Silent, Self::Chime, Self::File];
+
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Silent => "none",
+            Self::Chime => "chime",
+            Self::File => "file",
+        }
+    }
+
+    fn key(self) -> &'static str {
+        match self {
+            Self::Silent => "prayer-sound-none",
+            Self::Chime => "prayer-sound-chime",
+            Self::File => "prayer-sound-file",
+        }
+    }
+
+    /// The mode a stored reminder has: nothing is silence, and a mode this build
+    /// does not know is silence too - not a sudden sound.
+    pub fn parse(text: Option<&str>) -> Self {
+        Self::ALL
+            .into_iter()
+            .find(|mode| mode.as_str() == text.unwrap_or("none"))
+            .unwrap_or(Self::Silent)
+    }
+}
+
 /// What the editor's buttons asked for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum EditorAction {
@@ -82,6 +137,11 @@ impl Editor {
             id: None,
             title: String::new(),
             body: String::new(),
+            image: None,
+            accent_on: false,
+            accent: egui::Color32::from_rgb(0x3b, 0x9e, 0xff),
+            sound_mode: ReminderSound::Silent,
+            sound_file: None,
             type_key: crate::reminder_toast::DEFAULT_TYPE,
             date: next_hour.date(),
             time: Time::new(next_hour.hour(), 0, 0, 0).unwrap_or_default(),
@@ -119,6 +179,16 @@ impl Editor {
             id: Some(reminder.id),
             title: reminder.draft.title.clone(),
             body: reminder.draft.body.clone().unwrap_or_default(),
+            image: reminder.draft.image.clone(),
+            accent_on: reminder.draft.accent_color.is_some(),
+            accent: reminder
+                .draft
+                .accent_color
+                .as_deref()
+                .and_then(crate::prayer_pane::parse_hex)
+                .unwrap_or(egui::Color32::from_rgb(0x3b, 0x9e, 0xff)),
+            sound_mode: ReminderSound::parse(reminder.draft.sound_mode.as_deref()),
+            sound_file: reminder.draft.sound.clone(),
             type_key: type_key.unwrap_or(crate::reminder_toast::DEFAULT_TYPE),
             date: at.date(),
             time: Time::new(at.hour(), at.minute(), 0, 0).unwrap_or_default(),
@@ -164,6 +234,11 @@ impl Editor {
             title: self.title.trim().to_owned(),
             body: (!body.is_empty()).then(|| body.to_owned()),
             authored_lang: authored_lang.to_owned(),
+            image: self.image.clone(),
+            accent_color: self.accent_on.then(|| crate::prayer_pane::hex(self.accent)),
+            sound_mode: (self.sound_mode != ReminderSound::Silent)
+                .then(|| self.sound_mode.as_str().to_owned()),
+            sound: self.sound_file.clone(),
             trigger,
             recurrence,
         }
@@ -267,16 +342,28 @@ fn repeat_summary(editor: &mut Editor) -> Option<String> {
     editor.summary.as_ref().map(|(_, text)| text.clone())
 }
 
+/// What a frame of the editor asked for.
+#[derive(Debug, Default, Clone, Copy, PartialEq, Eq)]
+pub struct EditorOutcome {
+    /// Save, Cancel or Delete was asked for.
+    pub action: Option<EditorAction>,
+    /// "Upload a New ..." was chosen in a dropdown.
+    pub upload: Option<Upload>,
+}
+
 /// Draw the editor. `problems` comes from [`Editor::validate`]; each is said
 /// under its field. Returns what a button asked for.
 pub fn editor(
     ui: &mut egui::Ui,
     columns: Columns,
     editor: &mut Editor,
+    pictures: &[PictureChoice],
+    sounds: &[SoundChoice],
     problems: &[(Field, &'static str)],
     tokens: Tokens,
-) -> Option<EditorAction> {
+) -> EditorOutcome {
     let mut action = None;
+    let mut upload = None;
     let problem = |field| {
         problems
             .iter()
@@ -345,6 +432,99 @@ pub fn editor(
                 });
         },
     );
+    ui.add_space(layout::ROW_GAP);
+
+    // The reminder's own picture (FEAT-0086): its type's built-in one, or an image
+    // from the library. Empty is the type's.
+    let images = image_entries(pictures);
+    if let Some(what) = picture_row(
+        ui,
+        columns,
+        "prayer-template-picture",
+        "reminder-image-picker",
+        "prayer-template-picture-builtin",
+        "settings-library-upload-new",
+        &mut editor.image,
+        &images,
+        pictures,
+        Upload::Image,
+    ) {
+        upload = Some(what);
+    }
+    ui.add_space(layout::ROW_GAP);
+
+    // Its own accent colour, on top of the type's and the app's.
+    wrapped_checkbox(
+        ui,
+        columns.label,
+        &mut editor.accent_on,
+        &ot_i18n::text("prayer-template-accent-use"),
+    );
+    if editor.accent_on {
+        ui.horizontal(|ui| {
+            ui.add_space(columns.label);
+            egui::color_picker::color_edit_button_srgba(
+                ui,
+                &mut editor.accent,
+                egui::color_picker::Alpha::Opaque,
+            );
+        });
+    }
+    ui.add_space(layout::ROW_GAP);
+
+    // Its own sound: silent by default, the short chime, then the Audio library. A clip
+    // no longer in the library falls back to silence, which is a reminder's default.
+    let in_library = editor
+        .sound_file
+        .as_deref()
+        .filter(|_| editor.sound_mode == ReminderSound::File)
+        .and_then(|path| sounds.iter().find(|sound| sound.relative_path == path));
+    let playing = if editor.sound_mode == ReminderSound::File && in_library.is_none() {
+        ReminderSound::Silent
+    } else {
+        editor.sound_mode
+    };
+    let built_in_sounds = [ReminderSound::Silent, ReminderSound::Chime];
+    let sound_builtins: Vec<(String, bool)> = built_in_sounds
+        .iter()
+        .map(|mode| {
+            (
+                ot_i18n::text(mode.key()),
+                in_library.is_none() && playing == *mode,
+            )
+        })
+        .collect();
+    let sound_choices = sound_entries(sounds);
+    let sound_shown = in_library.map_or_else(
+        || ot_i18n::text(playing.key()),
+        |sound| ellipsize(&sound_name(sound), (columns.field / 9.0) as usize),
+    );
+    layout::labelled_row(ui, columns, &ot_i18n::text("prayer-sound-label"), |ui| {
+        let picked = library_picker::show(
+            ui,
+            &Menu {
+                id: "reminder-sound-picker",
+                width: columns.field,
+                shown: sound_shown,
+                builtins: &sound_builtins,
+                entries: &sound_choices,
+                current: in_library.map(|sound| sound.relative_path.as_str()),
+                upload: Some(ot_i18n::text("prayer-upload-new-sound")),
+            },
+        );
+        match picked {
+            Some(Picked::Builtin(index)) => {
+                editor.sound_mode = built_in_sounds[index];
+                editor.sound_file = None;
+            }
+            Some(Picked::Entry(path)) => {
+                editor.sound_mode = ReminderSound::File;
+                editor.sound_file = Some(path);
+            }
+            Some(Picked::Upload) => upload = Some(Upload::Sound),
+            None => {}
+        }
+    });
     ui.add_space(layout::ROW_GAP);
 
     layout::labelled_row(
@@ -553,7 +733,7 @@ pub fn editor(
             editor.confirming_delete = true;
         }
     });
-    action
+    EditorOutcome { action, upload }
 }
 
 #[cfg(test)]
@@ -658,6 +838,51 @@ mod tests {
         let back = Editor::from_reminder(&stored, Some("reminder-payment"));
         assert_eq!(back.draft(Some(10), "ms-MY"), draft);
         assert_eq!(back.id, Some(4));
+    }
+
+    #[test]
+    fn a_reminders_own_picture_accent_and_sound_round_trip_through_the_editor() {
+        let mut editor = editor_at("2026-12-25T09:30");
+        editor.image = Some("assets/meeting.png".to_owned());
+        editor.accent_on = true;
+        editor.accent = egui::Color32::from_rgb(0x33, 0x66, 0x99);
+        editor.sound_mode = ReminderSound::File;
+        editor.sound_file = Some("assets/bell.wav".to_owned());
+        let draft = editor.draft(None, "en-US");
+        assert_eq!(draft.image.as_deref(), Some("assets/meeting.png"));
+        assert_eq!(draft.accent_color.as_deref(), Some("#336699"));
+        assert_eq!(draft.sound_mode.as_deref(), Some("file"));
+        assert_eq!(draft.sound.as_deref(), Some("assets/bell.wav"));
+
+        let stored = Reminder {
+            id: 4,
+            draft: draft.clone(),
+            next_fire_at: None,
+            status: ot_store::reminders::Status::Active,
+        };
+        let back = Editor::from_reminder(&stored, None);
+        assert_eq!(back.image.as_deref(), Some("assets/meeting.png"));
+        assert!(back.accent_on);
+        assert_eq!(back.accent, egui::Color32::from_rgb(0x33, 0x66, 0x99));
+        assert_eq!(back.sound_mode, ReminderSound::File);
+        assert_eq!(back.sound_file.as_deref(), Some("assets/bell.wav"));
+        assert_eq!(
+            back.draft(None, "en-US"),
+            draft,
+            "and the draft round-trips"
+        );
+
+        // The defaults are stored as nothing: no accent, silence.
+        let mut plain = editor.clone();
+        plain.accent_on = false;
+        plain.sound_mode = ReminderSound::Silent;
+        plain.sound_file = None;
+        plain.image = None;
+        let quiet = plain.draft(None, "en-US");
+        assert_eq!(quiet.image, None);
+        assert_eq!(quiet.accent_color, None);
+        assert_eq!(quiet.sound_mode, None);
+        assert_eq!(quiet.sound, None);
     }
 
     #[test]

@@ -260,6 +260,8 @@ fn overflowing(width: f32, scale: f32) -> Vec<String> {
                 ui,
                 Some(&rows),
                 &mut editor,
+                &pictures,
+                &sounds,
                 &problems,
                 &history_rows,
                 &mut confirming,

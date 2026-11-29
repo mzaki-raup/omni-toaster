@@ -209,14 +209,14 @@ impl Store {
         Ok(())
     }
 
-    /// The templates that use an entry, by `category` id: as their picture, their header
-    /// icon or their sound.
+    /// The notifications that use an entry, by id: a template's picture, header icon or
+    /// sound, or a reminder's own picture or sound (FEAT-0086). Category ids come
+    /// first, then reminder ids; the caller only needs to know whether there are any.
     pub fn templates_using(&self, sha256: &str) -> Result<Vec<i64>, StoreError> {
-        let mut stmt = self
-            .conn
-            .prepare(
-                "SELECT id FROM category WHERE image_id = ?1 OR sound_id = ?1 OR icon_id = ?1 ORDER BY id",
-            )?;
+        let mut stmt = self.conn.prepare(
+            "SELECT id FROM category WHERE image_id = ?1 OR sound_id = ?1 OR icon_id = ?1 \
+             UNION ALL SELECT id FROM reminder WHERE image_id = ?1 OR sound_id = ?1 ORDER BY id",
+        )?;
         let rows = stmt.query_map(params![sha256], |row| row.get(0))?;
         Ok(rows.collect::<Result<_, _>>()?)
     }

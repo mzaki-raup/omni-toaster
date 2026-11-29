@@ -334,11 +334,11 @@ settings-library-label-hint = The name this picture goes by in every picker
 # The button that removes a picture from the library.
 settings-library-remove = Remove
 # Asked before removing a picture something still uses. $label is the picture's name.
-settings-library-in-use = “{ $label }” is still in use. Remove it anyway? Whatever uses it falls back to the app icon or to no image.
+settings-library-in-use = “{ $label }” is still in use. Remove it anyway? Whatever uses it falls back to its default.
 # A line under that question, when the test toast under Appearance shows the picture.
 settings-library-used-by-test-toast = The test toast uses it.
 # A line under that question, when notification templates use the picture.
-settings-library-used-by-templates = Notification templates that use it will lose it.
+settings-library-used-by-templates = Notifications that use it will lose it.
 # Confirms that removal.
 settings-library-remove-anyway = Remove Anyway
 # Cancels that removal.
@@ -368,7 +368,7 @@ settings-library-label-hint-audio = The name this sound goes by in every picker
 # Shown in a sound's name field when its name is empty.
 settings-library-audio-unnamed = Untitled sound
 # The question before removing a sound that notification templates still use. $label is its name.
-settings-library-in-use-audio = “{ $label }” is still in use. Remove it anyway? Whatever uses it falls back to the short chime.
+settings-library-in-use-audio = “{ $label }” is still in use. Remove it anyway? Whatever uses it falls back to its default.
 # The heading of the list of pictures that ship with the app, in Settings > Libraries.
 settings-library-builtin = Built-In Pictures
 # The line under that heading.

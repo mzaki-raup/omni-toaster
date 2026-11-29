@@ -191,16 +191,17 @@ FEAT-0089; the toast items and the Prayer items are independent of it. Branch
 - [ ] Docs: spec · README · CHANGELOG · CHECKLIST · GOTCHAS
 
 ### FEAT-0086 · A reminder's own image, sound and accent colour, from the libraries
-- **State:** Pending · **Spec:** docs/specs/reminders.md · docs/specs/toast.md §8
-- **Branch:** batch/v0.8.0
+- **State:** Completed · **Spec:** docs/specs/reminders.md · docs/specs/toast.md §8
+- **Branch:** feat/reminder-media
 - **Depends on:** FEAT-0084
 - **Source:** the owner's list of 2026-11-27
-- [ ] The reminder editor has an Image and a Sound dropdown filled from the Images and Audio libraries (built-in choices first) and an accent colour of its own
-- [ ] The toast built for the reminder uses them; empty means the type's default
-- [ ] Test: a reminder saved with an image, a sound and an accent reads back and builds a `ToastSpec` that carries them; a removed library entry falls back to the default and says so
-- [ ] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test
-- [ ] App: `--data-dir ./tmp-data` — make a reminder with an uploaded sound and image and its own accent; fire it
-- [ ] Docs: spec · README · CHANGELOG · CHECKLIST · GOTCHAS
+- [x] The reminder editor has an Image and a Sound dropdown filled from the Images and Audio libraries (built-in choices first) and an accent colour of its own — Picture, Accent and Sound rows in the editor on the shared `library_picker`, with "Upload a New ..." last; the picture lists the Images library with the type's built-in picture as the empty choice, and the sound lists silence, the short chime, then the Audio library; migration 011 adds `reminder.image_id`, `accent_color`, `sound_mode` and `sound_id`; the Libraries pane's in-use question counts a reminder, and its message says whatever uses an entry falls back to its default
+- [x] The toast built for the reminder uses them; empty means the type's default — `reminder_toast::content` takes the reminder's own picture and accent first, then its type's template's, then the built-in picture and the global accent; `reminder_toast::clip_for` takes its own sound, then the template's, then silence, and it stops with the toast
+- [x] Test: a reminder saved with an image, a sound and an accent reads back and builds a `ToastSpec` that carries them; a removed library entry falls back to the default and says so — a store round-trip on create and update, `content()` precedence and `clip_for` for each mode, the editor's draft round-trip, and a removed entry clearing the reference while the in-use question still names the reminder; mutation checks on the toast's picture and the store's image column, each caught; the version-10 database upgrades with its reminders kept
+- [x] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test — all passed with the owner's installed copy closed so the single-instance tests could take their name: fmt and clippy clean, 698 tests, deny's four passes, and "6 checks, all ok"
+- [x] App: `--data-dir ./tmp-data` — make a reminder with an uploaded sound and image and its own accent; fire it — scratch `--data-dir` with the debug build, English, Dark: a "Team meeting" Custom reminder given the library's "Blue meeting picture", a ticked accent (#3b9eff) and the library's "Long bell ding" in their own rows; saved for 10:12; the log has `reminder fired ... late_ms=12`, `a reminder fire became a toast`, and `playing a clip clip=File(.../assets/t86bell.wav)`; the captured toast showed the blue picture beside the text, the app's own header icon and Snooze/Dismiss. **Not made:** hearing the sound, an accent visibly different from the global default (the default blue swatch was kept), the "Upload a New ..." dialog in this editor (the same picker and importer FEAT-0088 checked), Malay and Light/System themes, and clicking the Libraries pane's in-use question (tested)
+- [x] Docs: spec · README · CHANGELOG · CHECKLIST · GOTCHAS — docs/specs/reminders.md §9, §10 and "What is implemented" · docs/specs/toast.md §8.1 · docs/05 (the reminder's columns and migration 011) · both READMEs · CHANGELOG; CHECKLIST and GOTCHAS: nothing new
+- **Notes:** The third of the batch's Libraries pickers, and the only one on a notification rather than on a type's template: the picture, accent and sound override what the reminder's type gives, and an empty choice is that type. The sound is silent by default, as every reminder was before it. Its stop on dismissal is the same `sounding` set the prayer's and weather's use.
 
 ### FEAT-0087 · Prayer notifications for Imsak and Dhuha
 - **State:** Pending · **Spec:** docs/11-prayer-and-azan.md §1

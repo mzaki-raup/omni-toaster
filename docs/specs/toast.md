@@ -478,18 +478,18 @@ top.
   answered with *which* library it is in and the name it has there, and adds nothing.
   (Before FEAT-0084 any picture was "one list for both uses"; the header-icon picker still
   lists Images as well as Icons, so a picture that worked as an icon still does.)
-- **Removing** an entry that a template still uses asks first, for a picture by its image
-  and for a sound by its `sound_id`; the question says what happens: the template falls
-  back to the app icon or no image, or to the short chime. A confirmed removal deletes the
-  row — `ON DELETE SET NULL` clears the template's reference in the same statement — and
-  then the file. A prayer's `sound_mode` stays `file` with no clip, which `clip_for` plays
-  as the chime. An icon has no template column yet (FEAT-0088), so none can use one.
+- **Removing** an entry that a template or a reminder still uses asks first, for a
+  picture by its image and for a sound by its `sound_id` (FEAT-0086); the question says
+  that whatever uses it falls back to its default. A confirmed removal deletes the row —
+  `ON DELETE SET NULL` clears every reference in the same statement — and then the file.
+  A prayer's `sound_mode` stays `file` with no clip, which `clip_for` plays as the
+  chime. An icon has no reminder column, so only a template can use one (FEAT-0088).
 - The pickers that choose a picture — the icon and image of every template — choose **from
   the libraries**, with "Upload a New …" at the end of the list so nobody has to leave
   the editor to add one. They are one component, `ot_ui::library_picker`: the built-in
   choices first, the user's entries by name, the upload last. Prayer's template editor uses
-  it for Icon, Picture and Sound (FEAT-0088); Weather and Reminders follow (FEAT-0089,
-  FEAT-0086).
+  it for Icon, Picture and Sound (FEAT-0088), Weather's for the same three (FEAT-0089), and
+  the reminder editor for a reminder's own picture and sound (FEAT-0086).
 
 ### 8.2 Built-in pictures and sounds
 

@@ -316,6 +316,8 @@ pub fn reminder_list(
 pub struct Master {
     pub listed: Option<ListAction>,
     pub edited: Option<crate::reminder_editor::EditorAction>,
+    /// "Upload a New ..." was chosen in the editor: the window opens the dialog.
+    pub upload: Option<crate::prayer_pane::Upload>,
     /// Clear History was confirmed.
     pub cleared: bool,
 }
@@ -333,6 +335,8 @@ pub fn list_and_details(
     ui: &mut egui::Ui,
     rows: Option<&[ListRow]>,
     editor: &mut crate::reminder_editor::Editor,
+    pictures: &[crate::prayer_pane::PictureChoice],
+    sounds: &[crate::prayer_pane::SoundChoice],
     problems: &[(crate::reminder_editor::Field, &'static str)],
     history_rows: &[String],
     confirming: &mut bool,
@@ -342,7 +346,10 @@ pub fn list_and_details(
     let selected = editor.id;
     let mut details = |ui: &mut egui::Ui, out: &mut Master| {
         let columns = layout::columns(ui);
-        out.edited = crate::reminder_editor::editor(ui, columns, editor, problems, tokens);
+        let outcome =
+            crate::reminder_editor::editor(ui, columns, editor, pictures, sounds, problems, tokens);
+        out.edited = outcome.action;
+        out.upload = outcome.upload;
         if editor.id.is_some() {
             ui.add_space(layout::ROW_GAP);
             out.cleared = history(ui, history_rows, confirming, tokens);

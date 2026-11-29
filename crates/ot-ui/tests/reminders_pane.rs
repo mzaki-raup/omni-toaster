@@ -38,8 +38,16 @@ fn delete_asks_first_and_keep_it_backs_out() {
     let mut harness = Harness::builder().with_size([700.0, 900.0]).build_ui_state(
         |ui, (editor, action): &mut (Editor, Option<EditorAction>)| {
             let columns = ot_ui::layout::columns(ui);
-            if let Some(pressed) =
-                ot_ui::reminder_editor::editor(ui, columns, editor, &[], ot_ui::Tokens::DARK)
+            if let Some(pressed) = ot_ui::reminder_editor::editor(
+                ui,
+                columns,
+                editor,
+                &[],
+                &[],
+                &[],
+                ot_ui::Tokens::DARK,
+            )
+            .action
             {
                 *action = Some(pressed);
             }
@@ -171,6 +179,8 @@ fn two_column_harness(width: f32) -> Harness<'static, PaneState> {
                     ui,
                     Some(&rows),
                     editor,
+                    &[],
+                    &[],
                     &[],
                     &[],
                     &mut false,

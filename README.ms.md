@@ -65,9 +65,11 @@ bahasa:
 
 Peringatan dibuat dan disunting dalam Tetapan ▸ Peringatan: tajuk dan butiran
 dalam kata-kata anda sendiri, salah satu jenis di atas, tarikh dan masa,
-sebarang bilangan masa "ingatkan saya sebelum", dan ulangan. Penyunting
-menyatakan apa yang salah di bawah medan berkenaan, dan memadam peringatan atau
-mengosongkan sejarahnya akan bertanya dahulu. Setiap peringatan menunjukkan
+sebarang bilangan masa "ingatkan saya sebelum", dan ulangan — serta, jika anda
+mahu, gambar, warna aksen dan bunyinya sendiri yang dipilih daripada Pustaka
+anda, supaya satu peringatan boleh kelihatan dan berbunyi berbeza daripada
+jenisnya. Penyunting menyatakan apa yang salah di bawah medan berkenaan, dan
+memadam peringatan atau mengosongkan sejarahnya akan bertanya dahulu. Setiap peringatan menunjukkan
 sejarah terbarunya: dipaparkan, ditunda, ditutup, dibuka, terlepas. Buka pada
 toast peringatan membawa anda terus kepadanya di situ.
 
