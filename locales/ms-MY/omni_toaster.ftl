@@ -330,11 +330,11 @@ settings-library-label-hint = Nama gambar ini dalam setiap pemilih
 # Butang yang membuang gambar daripada pustaka.
 settings-library-remove = Buang
 # Ditanya sebelum membuang gambar yang masih digunakan. $label ialah nama gambar.
-settings-library-in-use = “{ $label }” masih digunakan. Buang juga? Apa-apa yang menggunakannya akan kembali kepada ikon aplikasi atau tanpa imej.
+settings-library-in-use = “{ $label }” masih digunakan. Buang juga? Apa-apa yang menggunakannya akan kembali kepada lalainya.
 # Baris di bawah soalan itu, apabila toast ujian di bawah Penampilan memaparkan gambar tersebut.
 settings-library-used-by-test-toast = Toast ujian menggunakannya.
 # Baris di bawah soalan itu, apabila templat pemberitahuan menggunakan gambar tersebut.
-settings-library-used-by-templates = Templat pemberitahuan yang menggunakannya akan kehilangannya.
+settings-library-used-by-templates = Pemberitahuan yang menggunakannya akan kehilangannya.
 # Mengesahkan pembuangan itu.
 settings-library-remove-anyway = Buang Juga
 # Membatalkan pembuangan itu.
@@ -366,7 +366,7 @@ settings-library-label-hint-audio = Nama bunyi ini dalam setiap pemilih
 # Dipaparkan dalam medan nama bunyi apabila namanya kosong.
 settings-library-audio-unnamed = Bunyi tanpa nama
 # Soalan sebelum membuang bunyi yang masih digunakan oleh templat pemberitahuan. $label ialah namanya.
-settings-library-in-use-audio = “{ $label }” masih digunakan. Buang juga? Apa-apa yang menggunakannya akan kembali kepada bunyi loceng pendek.
+settings-library-in-use-audio = “{ $label }” masih digunakan. Buang juga? Apa-apa yang menggunakannya akan kembali kepada lalainya.
 # Baris di bawah tajuk itu.
 settings-library-builtin-hint = Gambar ini disertakan bersama OmniToaster. Gunakannya untuk mana-mana pemberitahuan; ia tidak boleh dinamakan semula atau dibuang.
 # Tajuk kumpulan dalam pemilih gambar dan pustaka Imej: gambar terbina dalam untuk waktu solat, cuaca dan jenis peringatan.

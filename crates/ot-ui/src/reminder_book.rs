@@ -18,6 +18,14 @@ use ot_store::Store;
 use ot_store::reminders::{NotificationAction, Reminder, ReminderDraft, Status};
 
 /// What the window asks.
+///
+/// A save carries the whole draft, which is by far the largest message on this
+/// channel; the other requests are a few words. Sending the draft by value keeps
+/// the window's side a plain `send`, and a save is rare.
+#[allow(
+    clippy::large_enum_variant,
+    reason = "a save carries the reminder draft; the channel is bounded and a save is rare"
+)]
 #[derive(Debug)]
 enum Request {
     /// Create (`id` is `None`) or replace a reminder.
@@ -332,6 +340,10 @@ fn set_fatigue(
         title: String::new(),
         body: None,
         authored_lang: authored_lang.to_owned(),
+        image: None,
+        accent_color: None,
+        sound_mode: None,
+        sound: None,
         trigger,
         recurrence: None,
     };
@@ -383,6 +395,10 @@ mod tests {
             title: title.to_owned(),
             body: None,
             authored_lang: "en-US".to_owned(),
+            image: None,
+            accent_color: None,
+            sound_mode: None,
+            sound: None,
             trigger: Trigger::At {
                 at: "2030-01-01T09:00".parse().expect("civil"),
             },

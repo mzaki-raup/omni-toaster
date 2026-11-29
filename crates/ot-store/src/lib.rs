@@ -75,10 +75,15 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         "010_template_icon.sql",
         include_str!("../migrations/010_template_icon.sql"),
     ),
+    (
+        11,
+        "011_reminder_media.sql",
+        include_str!("../migrations/011_reminder_media.sql"),
+    ),
 ];
 
 /// The schema version this build migrates to: the last migration's number.
-pub const SCHEMA_VERSION: i64 = 10;
+pub const SCHEMA_VERSION: i64 = 11;
 
 /// The database file, relative to the data root.
 const DB_RELATIVE_PATH: &str = "data/omnitoaster.db";
@@ -257,7 +262,7 @@ mod tests {
     #[test]
     fn a_fresh_database_migrates_to_the_latest_version() {
         let store = Store::open_in_memory().expect("opens");
-        assert_eq!(store.schema_version().expect("version"), 10);
+        assert_eq!(store.schema_version().expect("version"), 11);
     }
 
     #[test]
@@ -299,13 +304,13 @@ mod tests {
         {
             let store = Store::open(dir.path()).expect("first open");
             store.set_setting("theme", "dark").expect("write");
-            assert_eq!(store.schema_version().expect("version"), 10);
+            assert_eq!(store.schema_version().expect("version"), 11);
         }
 
         // Re-opening must not re-run 001 — which would fail on the existing
         // tables — and must leave the data alone.
         let store = Store::open(dir.path()).expect("second open");
-        assert_eq!(store.schema_version().expect("version"), 10);
+        assert_eq!(store.schema_version().expect("version"), 11);
         assert_eq!(
             store.setting("theme").expect("read").as_deref(),
             Some("dark"),
@@ -334,7 +339,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 10);
+        assert_eq!(store.schema_version().expect("version"), 11);
         let label: String = store
             .connection()
             .query_row("SELECT label FROM asset WHERE sha256 = 'abc'", [], |row| {
@@ -371,7 +376,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 10);
+        assert_eq!(store.schema_version().expect("version"), 11);
         let conn = store.connection();
 
         let (title, key, lang): (String, Option<String>, Option<String>) = conn
@@ -427,7 +432,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 10);
+        assert_eq!(store.schema_version().expect("version"), 11);
         let conn = store.connection();
         let title: String = conn
             .query_row("SELECT title FROM reminder WHERE id = 1", [], |row| {
@@ -471,7 +476,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 10);
+        assert_eq!(store.schema_version().expect("version"), 11);
         let prayer = store.location().expect("reads").expect("the prayer place");
         let weather = store
             .weather_location()
@@ -518,7 +523,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 10);
+        assert_eq!(store.schema_version().expect("version"), 11);
         let fajr = store
             .template_for_prayer("fajr")
             .expect("reads")
@@ -526,6 +531,43 @@ mod tests {
         assert_eq!(fajr.custom_title.as_deref(), Some("Subuh"), "kept");
         assert_eq!(fajr.image.as_deref(), Some("assets/aa.png"), "kept");
         assert_eq!(fajr.icon, None, "and no icon until one is chosen");
+    }
+
+    #[test]
+    fn a_version_10_database_gains_the_reminder_media_and_keeps_its_reminders() {
+        // 011 on an existing database (FEAT-0086): the file as v0.24.0 left it, with a
+        // reminder of its own.
+        let dir = tempfile::tempdir().expect("temp dir");
+        std::fs::create_dir_all(dir.path().join("data")).expect("mkdir");
+        {
+            let conn =
+                Connection::open(dir.path().join(DB_RELATIVE_PATH)).expect("a version 10 file");
+            for migration in &MIGRATIONS[..10] {
+                conn.execute_batch(migration.2)
+                    .expect("an earlier migration");
+            }
+            conn.pragma_update(None, "user_version", 10i64)
+                .expect("version 10");
+            conn.execute(
+                "INSERT INTO reminder (id, title, authored_lang, trigger_type, trigger_json, \
+                 created_at, updated_at) \
+                 VALUES (5, 'Bayar bil', 'ms-MY', 'at', \
+                 '{\"kind\":\"at\",\"at\":\"2026-12-25T09:00:00\"}', \
+                 'now', 'now')",
+                [],
+            )
+            .expect("a reminder");
+        }
+
+        let store = Store::open(dir.path()).expect("migrates");
+        assert_eq!(store.schema_version().expect("version"), 11);
+        let reminder = store.reminder(5).expect("reads").expect("kept");
+        assert_eq!(reminder.draft.title, "Bayar bil", "kept");
+        assert_eq!(
+            reminder.draft.image, None,
+            "and no picture until one is chosen"
+        );
+        assert_eq!(reminder.draft.sound_mode, None, "and silence");
     }
 
     #[test]
@@ -614,7 +656,7 @@ mod tests {
                 error,
                 StoreError::FromTheFuture {
                     found: 99,
-                    known: 10
+                    known: 11
                 }
             ),
             "got {error:?}"

@@ -1014,6 +1014,10 @@ mod tests {
             title: "Minum air".to_owned(),
             body: None,
             authored_lang: "ms-MY".to_owned(),
+            image: None,
+            accent_color: None,
+            sound_mode: None,
+            sound: None,
             trigger,
             recurrence,
         }
@@ -1436,6 +1440,10 @@ mod tests {
             title: String::new(),
             body: None,
             authored_lang: "en-US".to_owned(),
+            image: None,
+            accent_color: None,
+            sound_mode: None,
+            sound: None,
             trigger,
             recurrence: None,
         }

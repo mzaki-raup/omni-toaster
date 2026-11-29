@@ -154,6 +154,8 @@ impl LibraryKind {
 enum TemplateTarget {
     Prayer(String),
     Weather(String),
+    /// The reminder being edited, by its id; `None` for one not saved yet (FEAT-0086).
+    Reminder(Option<i64>),
 }
 
 /// The word for a stored library kind, for a message.
@@ -1421,30 +1423,8 @@ impl SettingsWindow {
         if self.prayer.busy() {
             ui.ctx().request_repaint_after(Duration::from_millis(100));
         }
-        // The library's pictures, as the template editor's picker lists them.
-        let pictures: Vec<crate::prayer_pane::PictureChoice> = self
-            .library
-            .pictures()
-            .unwrap_or_default()
-            .iter()
-            .map(|entry| crate::prayer_pane::PictureChoice {
-                sha256: entry.picture.sha256.clone(),
-                relative_path: entry.picture.relative_path.clone(),
-                label: entry.picture.label.clone(),
-                kind: entry.picture.kind,
-            })
-            .collect();
-        let sounds: Vec<crate::prayer_pane::SoundChoice> = self
-            .library
-            .audio()
-            .unwrap_or_default()
-            .iter()
-            .map(|entry| crate::prayer_pane::SoundChoice {
-                sha256: entry.picture.sha256.clone(),
-                relative_path: entry.picture.relative_path.clone(),
-                label: entry.picture.label.clone(),
-            })
-            .collect();
+        let pictures = self.library_pictures();
+        let sounds = self.library_sounds();
         let mut outcome = crate::prayer_pane::Outcome::default();
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
@@ -1530,29 +1510,8 @@ impl SettingsWindow {
             // "5 minutes ago" ages while nothing else happens.
             ui.ctx().request_repaint_after(Duration::from_secs(30));
         }
-        let pictures: Vec<crate::prayer_pane::PictureChoice> = self
-            .library
-            .pictures()
-            .unwrap_or_default()
-            .iter()
-            .map(|entry| crate::prayer_pane::PictureChoice {
-                sha256: entry.picture.sha256.clone(),
-                relative_path: entry.picture.relative_path.clone(),
-                label: entry.picture.label.clone(),
-                kind: entry.picture.kind,
-            })
-            .collect();
-        let sounds: Vec<crate::prayer_pane::SoundChoice> = self
-            .library
-            .audio()
-            .unwrap_or_default()
-            .iter()
-            .map(|entry| crate::prayer_pane::SoundChoice {
-                sha256: entry.picture.sha256.clone(),
-                relative_path: entry.picture.relative_path.clone(),
-                label: entry.picture.label.clone(),
-            })
-            .collect();
+        let pictures = self.library_pictures();
+        let sounds = self.library_sounds();
         let mut outcome = crate::weather_pane::Outcome::default();
         egui::ScrollArea::vertical()
             .auto_shrink([false, false])
@@ -1691,7 +1650,12 @@ impl SettingsWindow {
         let mut pressed = None;
         let mut listed = None;
         let mut edited = None;
+        let mut upload = None;
         let mut cleared = false;
+        // The editor's own pickers, read before the frame so the draw does not borrow
+        // the whole window.
+        let pictures = self.library_pictures();
+        let sounds = self.library_sounds();
         // One form, always: a blank new reminder until one is chosen, so New
         // Reminder and Cancel empty the same form rather than hiding it.
         let mut editor = self.editor.take().unwrap_or_else(|| {
@@ -1712,12 +1676,15 @@ impl SettingsWindow {
                     ui,
                     self.reminder_rows.as_deref(),
                     &mut editor,
+                    &pictures,
+                    &sounds,
                     &problems,
                     &self.reminder_history,
                     &mut self.confirming_clear,
                     tokens,
                 );
-                (listed, edited, cleared) = (master.listed, master.edited, master.cleared);
+                (listed, edited, upload, cleared) =
+                    (master.listed, master.edited, master.upload, master.cleared);
                 ui.add_space(layout::ROW_GAP);
                 ui.separator();
                 ui.add_space(layout::ROW_GAP);
@@ -1743,7 +1710,12 @@ impl SettingsWindow {
                     });
                 }
             });
+        // Where an upload from the editor's dropdown is to be chosen when it arrives.
+        let editor_id = editor.id;
         self.editor = Some(editor);
+        if let Some(upload) = upload {
+            self.start_template_upload(upload, TemplateTarget::Reminder(editor_id));
+        }
         match listed {
             Some(crate::reminders::ListAction::New) => {
                 self.editor = Some(crate::reminder_editor::Editor::new_at(
@@ -2607,6 +2579,35 @@ impl SettingsWindow {
         }
     }
 
+    /// The library's pictures, as a template editor's picker lists them.
+    fn library_pictures(&self) -> Vec<crate::prayer_pane::PictureChoice> {
+        self.library
+            .pictures()
+            .unwrap_or_default()
+            .iter()
+            .map(|entry| crate::prayer_pane::PictureChoice {
+                sha256: entry.picture.sha256.clone(),
+                relative_path: entry.picture.relative_path.clone(),
+                label: entry.picture.label.clone(),
+                kind: entry.picture.kind,
+            })
+            .collect()
+    }
+
+    /// The library's sounds, as a template editor's picker lists them.
+    fn library_sounds(&self) -> Vec<crate::prayer_pane::SoundChoice> {
+        self.library
+            .audio()
+            .unwrap_or_default()
+            .iter()
+            .map(|entry| crate::prayer_pane::SoundChoice {
+                sha256: entry.picture.sha256.clone(),
+                relative_path: entry.picture.relative_path.clone(),
+                label: entry.picture.label.clone(),
+            })
+            .collect()
+    }
+
     /// "Upload a New …" was chosen in a template: open the dialog on the importer for
     /// that kind, and remember where the entry is to be chosen when it arrives.
     fn start_template_upload(
@@ -2807,6 +2808,14 @@ impl SettingsWindow {
                 self.toasts.push(spec, Instant::now())
             };
             tracing::info!(reminder = fired.reminder_id, toast = ?id, "a reminder fire became a toast");
+            // The reminder's own sound, or its type's, else silence (FEAT-0086); it stops
+            // with the toast, as a prayer's does.
+            if let Some(clip) =
+                crate::reminder_toast::clip_for(&fired.reminder, template, self.root.path())
+            {
+                self.audio.play(clip);
+                self.sounding.insert(id);
+            }
             self.reminder_toasts.insert(
                 id,
                 ReminderToast {
@@ -3013,6 +3022,24 @@ impl SettingsWindow {
                                     TemplateTarget::Weather(condition) => self
                                         .weather
                                         .template_picked(what, &condition, relative_path),
+                                    TemplateTarget::Reminder(id) => {
+                                        if self.editor.as_ref().and_then(|editor| editor.id) == id
+                                            && let Some(editor) = self.editor.as_mut()
+                                        {
+                                            match what {
+                                                crate::prayer_pane::Upload::Image => {
+                                                    editor.image = Some(relative_path)
+                                                }
+                                                crate::prayer_pane::Upload::Sound => {
+                                                    editor.sound_file = Some(relative_path);
+                                                    editor.sound_mode =
+                                                        crate::reminder_editor::ReminderSound::File;
+                                                }
+                                                // The reminder editor has no icon row.
+                                                crate::prayer_pane::Upload::Icon => {}
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }

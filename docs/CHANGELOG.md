@@ -7,7 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 ## Unreleased
 
-- (nothing yet)
+### Added
+
+- Each reminder can have its own **picture**, **accent colour** and **sound**, chosen from your Libraries in the editor (the type's built-in picture first, "Upload a New ..." last). The toast shows and plays them, and an empty choice is the type's default (FEAT-0086).
 
 ## 0.24.0 — 2026-11-29
 

@@ -9,6 +9,8 @@
 //! text comes next; the built-in text of the type, in the active language,
 //! comes last (`docs/specs/toast.md` §8, `docs/10-i18n.md`).
 
+use std::path::Path;
+
 use ot_store::reminders::{Reminder, Template};
 
 /// The type a reminder with no template, or a template of no type, counts as.
@@ -32,18 +34,27 @@ pub fn content(
     let body = non_empty(reminder.draft.body.as_deref())
         .or_else(|| non_empty(template.and_then(|t| t.custom_body.as_deref())))
         .map_or_else(|| ot_i18n::text(&format!("{type_key}-body")), str::to_owned);
-    let image = template
-        .and_then(|t| t.image.clone())
+    // The reminder's own picture and accent win, then its type's template, then the
+    // built-in picture and the global accent (FEAT-0086).
+    let image = reminder
+        .draft
+        .image
+        .clone()
+        .or_else(|| template.and_then(|t| t.image.clone()))
         .or_else(|| default_image(type_key).map(str::to_owned));
+    let accent = reminder
+        .draft
+        .accent_color
+        .as_deref()
+        .or_else(|| template.and_then(|t| t.accent_color.as_deref()))
+        .and_then(parse_accent);
 
     ot_toast::Content {
         title,
         body,
         app_name: ot_i18n::text("toast-app-name"),
         image,
-        accent: template
-            .and_then(|t| t.accent_color.as_deref())
-            .and_then(parse_accent),
+        accent,
         timestamp,
         action_labels: action_labels(),
         ..ot_toast::Content::default()
@@ -164,6 +175,35 @@ pub fn prayer_before_spec(
     let mut spec = prefs.spec(content);
     spec.behaviour.actions = 1;
     spec
+}
+
+/// Which clip a reminder's toast plays: its own choice on top of its type's template,
+/// then silence (FEAT-0086). `chime` is the short chime, `file` the user's clip from
+/// the data folder, and a mode this build does not know is silence - a reminder that
+/// never asked for a sound must not suddenly make one. A `file` whose clip has been
+/// removed is silence too, the default a reminder falls back to.
+pub fn clip_for(
+    reminder: &Reminder,
+    template: Option<&Template>,
+    root: &Path,
+) -> Option<ot_media::Clip> {
+    use ot_media::Clip;
+    let mode = reminder
+        .draft
+        .sound_mode
+        .as_deref()
+        .or_else(|| template.and_then(|t| t.sound_mode.as_deref()));
+    let sound = reminder
+        .draft
+        .sound
+        .as_deref()
+        .or_else(|| template.and_then(|t| t.sound.as_deref()));
+    match mode.unwrap_or("none") {
+        "none" => None,
+        "chime" => Some(Clip::Chime),
+        "file" => sound.map(|path| Clip::File(root.join(path))),
+        _ => None,
+    }
 }
 
 /// The toast for a change of weather (FEAT-0069): the new condition's name and
@@ -379,6 +419,10 @@ mod tests {
                 title: title.to_owned(),
                 body: body.map(str::to_owned),
                 authored_lang: "ms-MY".to_owned(),
+                image: None,
+                accent_color: None,
+                sound_mode: None,
+                sound: None,
                 trigger: Trigger::At {
                     at: "2026-11-19T10:00".parse().expect("civil"),
                 },
@@ -469,6 +513,57 @@ mod tests {
         assert_eq!(parse_accent("1a2b3c"), None);
         assert_eq!(parse_accent("#1a2b3"), None);
         assert_eq!(parse_accent("#zz2b3c"), None);
+    }
+
+    #[test]
+    fn a_reminders_own_picture_accent_and_sound_beat_its_types_and_empty_falls_back() {
+        let mut own = reminder("Meeting", None);
+        own.draft.image = Some("assets/meeting.png".to_owned());
+        own.draft.accent_color = Some("#336699".to_owned());
+        own.draft.sound_mode = Some("file".to_owned());
+        own.draft.sound = Some("assets/bell.wav".to_owned());
+        let mut type_template = template("reminder-appointment");
+        type_template.image = Some("assets/type.png".to_owned());
+        type_template.accent_color = Some("#112233".to_owned());
+        let own_content = content(&own, Some(&type_template), None);
+        assert_eq!(own_content.image.as_deref(), Some("assets/meeting.png"));
+        assert_eq!(
+            own_content.accent,
+            Some(ot_toast::Rgba::new(0x33, 0x66, 0x99, 0xff))
+        );
+        // Empty is the type's picture and accent; empty there is the built-in.
+        let plain = reminder("Meeting", None);
+        let from_type = content(&plain, Some(&type_template), None);
+        assert_eq!(from_type.image.as_deref(), Some("assets/type.png"));
+        assert_eq!(
+            from_type.accent,
+            Some(ot_toast::Rgba::new(0x11, 0x22, 0x33, 0xff))
+        );
+
+        // The sound is its own, else its type's template's, else silence.
+        let root = Path::new("D:/data");
+        assert_eq!(
+            clip_for(&own, Some(&type_template), root),
+            Some(ot_media::Clip::File(root.join("assets/bell.wav")))
+        );
+        assert_eq!(clip_for(&plain, None, root), None, "silence is the default");
+        let mut chime = reminder("Meeting", None);
+        chime.draft.sound_mode = Some("chime".to_owned());
+        assert_eq!(clip_for(&chime, None, root), Some(ot_media::Clip::Chime));
+        let mut ringing = template("reminder-alarm");
+        ringing.sound_mode = Some("chime".to_owned());
+        assert_eq!(
+            clip_for(&reminder("Meeting", None), Some(&ringing), root),
+            Some(ot_media::Clip::Chime),
+            "the type's own choice"
+        );
+        // A file whose clip has gone is silence, and a mode nobody knows is silence.
+        let mut gone = reminder("Meeting", None);
+        gone.draft.sound_mode = Some("file".to_owned());
+        assert_eq!(clip_for(&gone, None, root), None);
+        let mut unknown = reminder("Meeting", None);
+        unknown.draft.sound_mode = Some("azan".to_owned());
+        assert_eq!(clip_for(&unknown, None, root), None);
     }
 
     #[test]

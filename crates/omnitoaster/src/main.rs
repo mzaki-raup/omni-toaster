@@ -487,6 +487,10 @@ fn test_reminder(store: &ot_store::Store, spec: &str) -> Option<(i64, Option<jif
         title: "Test reminder".to_owned(),
         body: None,
         authored_lang: "en-US".to_owned(),
+        image: None,
+        accent_color: None,
+        sound_mode: None,
+        sound: None,
         trigger: Trigger::At {
             at: first
                 .to_zoned_datetime(jiff::tz::TimeZone::system())
