@@ -48,8 +48,87 @@ pub struct Settings {
     pub prayer: PrayerSettings,
     /// Settings ▸ Weather (`docs/specs/weather.md` §9).
     pub weather: WeatherSettings,
+    /// Settings ▸ Announcements (`docs/specs/announcements.md` §8).
+    pub announcements: AnnouncementSettings,
+    /// Quiet hours: what is not spoken or shown at night, on the Announcements
+    /// pane next to the spoken times (spec §6).
+    pub quiet: QuietHours,
     /// Settings ▸ Updates (`docs/specs/updater.md` §7).
     pub updates: UpdateSettings,
+}
+
+/// The spoken time announcements (`docs/specs/announcements.md`). Off by
+/// default: a voice at every hour is a choice, not a surprise.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AnnouncementSettings {
+    pub enabled: bool,
+    /// One of [`ANNOUNCEMENT_SCHEDULES`].
+    pub schedule: String,
+    /// The clock times of the custom schedule, `HH:MM`, at most 24.
+    pub custom_times: Vec<String>,
+    /// Start-of-day's time, `HH:MM`.
+    pub day_start: String,
+    /// End-of-day's time, `HH:MM`.
+    pub day_end: String,
+    /// Read the time on the 24-hour clock rather than 12-hour.
+    pub hour24: bool,
+    /// Read the date too, e.g. "at 9:00, Friday 28 November".
+    pub include_date: bool,
+    /// A voice's id from `ot_platform::speech::voices`, or `None` to pick one
+    /// by the active language.
+    pub voice: Option<String>,
+    /// Play the chime when there is no voice for the active language.
+    pub chime_fallback: bool,
+}
+
+impl Default for AnnouncementSettings {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            schedule: "hourly".to_string(),
+            custom_times: Vec::new(),
+            day_start: "08:00".to_string(),
+            day_end: "22:00".to_string(),
+            hour24: true,
+            include_date: false,
+            voice: None,
+            chime_fallback: true,
+        }
+    }
+}
+
+/// The schedules Settings ▸ Announcements offers, by the name the file keeps.
+pub const ANNOUNCEMENT_SCHEDULES: [&str; 6] = [
+    "hourly",
+    "half-hourly",
+    "quarter-hourly",
+    "start-of-day",
+    "end-of-day",
+    "custom",
+];
+
+/// Quiet hours (`docs/specs/announcements.md` §6): a start and an end, crossing
+/// midnight correctly, when time announcements and non-urgent toasts are held.
+/// Azan and alarms are never suppressed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct QuietHours {
+    pub enabled: bool,
+    /// `HH:MM`.
+    pub start: String,
+    /// `HH:MM`; before `start` means the range crosses midnight.
+    pub end: String,
+}
+
+impl Default for QuietHours {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            start: "22:00".to_string(),
+            end: "06:00".to_string(),
+        }
+    }
 }
 
 /// Settings ▸ Updates. The check can be turned off altogether, which sends
@@ -604,6 +683,38 @@ mod tests {
         let mut slow = loaded.clone();
         slow.poll_minutes = 100_000;
         assert_eq!(slow.poll_minutes(), 240);
+    }
+
+    #[test]
+    fn the_announcements_and_quiet_hours_default_off_and_survive_a_save() {
+        let (_dir, root) = scratch();
+        let defaults = Settings::default();
+        assert!(
+            !defaults.announcements.enabled,
+            "nothing is spoken until asked"
+        );
+        assert_eq!(defaults.announcements.schedule, "hourly");
+        assert!(defaults.announcements.hour24);
+        assert!(defaults.announcements.chime_fallback);
+        assert!(defaults.announcements.custom_times.is_empty());
+        assert!(!defaults.quiet.enabled, "quiet hours are a choice too");
+        assert_eq!(defaults.quiet.start, "22:00");
+        assert_eq!(defaults.quiet.end, "06:00");
+
+        let mut settings = Settings::default();
+        settings.announcements.enabled = true;
+        settings.announcements.schedule = "custom".to_string();
+        settings.announcements.custom_times = vec!["08:00".into(), "12:30".into()];
+        settings.announcements.hour24 = false;
+        settings.announcements.include_date = true;
+        settings.announcements.voice = Some("some-voice".to_string());
+        settings.announcements.chime_fallback = false;
+        settings.quiet.enabled = true;
+        settings.quiet.start = "23:00".to_string();
+        settings.save(&root).expect("the save succeeds");
+        let loaded = Settings::load(&root).expect("loads");
+        assert_eq!(loaded.announcements, settings.announcements);
+        assert_eq!(loaded.quiet, settings.quiet);
     }
 
     #[test]

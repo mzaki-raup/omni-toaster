@@ -201,12 +201,12 @@ Last updated: 2026-11-19
 
 | Item | State | Notes |
 |---|---|---|
-| Speech synthesis | Pending | Windows `SpeechSynthesizer` |
-| Language-tag voice selection | Pending | From `AllVoices`, never a hard-coded name |
-| Malay voice detection and fallback hint | Pending | Chime plus a setup hint when no voice exists |
-| Schedules | Pending | Hourly, 30 min, 15 min, start/end of day, custom |
-| Quiet hours | Pending | Suppress announcements and non-urgent toasts |
-| Azan priority | Pending | Always wins |
+| Speech synthesis | Completed | FEAT-0093: `ot_platform::speech` through WinRT `SpeechSynthesizer`; the stream is read back as WAV bytes and played by `ot_media` as `Clip::Speech`, so speech and the Azan share one output (ADR-027) |
+| Language-tag voice selection | Completed | FEAT-0093: `AllVoices`, never a hard-coded name — matching tag, then the other supported language with a visible notice, then none; tested against fake voice lists |
+| Malay voice detection and fallback hint | Completed | FEAT-0093: no voice plays the chime with the setup hint (Settings ▸ Time & Language ▸ Speech) when the fallback is on; the notice is the pane's status line and the log, not a toast |
+| Schedules | Completed | FEAT-0093: hourly, every 30, every 15, start and end of day with their own times, and up to 24 custom `HH:MM` times; next-fire tested across a day boundary, the engine wakes at least every 30 s |
+| Quiet hours | Completed | FEAT-0093: a start and end crossing midnight, on the pane beside the voice; announcements inside it are dropped, and weather changes and ordinary reminders are held; Azan and alarms never are |
+| Azan priority | Completed | FEAT-0093: an announcement is dropped while any clip is playing, never mixed; `may_speak` is the whole rule, tested |
 
 ## Phase 8 — Supervisor and Hardening
 > **Exit criteria:** a forced panic is recovered and logged, a crash loop stops at the threshold, and the security review checklist is complete.

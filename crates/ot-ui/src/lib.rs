@@ -7,6 +7,7 @@
 //! may depend on.
 
 pub mod animation;
+pub mod announcement;
 pub mod appearance;
 pub mod audio_import;
 pub mod fields;

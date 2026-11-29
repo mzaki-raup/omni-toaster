@@ -1039,3 +1039,43 @@ needed — unlike haze's air-quality one — and it is cached beside the forecas
 - The wind is a reading from the same answer, so a calm and a windy day cost the same
   request; an answer captured before the wind was asked for has no wind, and no wind
   is no information — never a calm day.
+
+## ADR-027 · Announcements speak through WinRT and own their small engine
+
+**Status:** Accepted 2026-11-29 · **Phase:** 7 · **Builds on:** ADR-022, ADR-023
+
+**Context.** Phase 7 speaks the time aloud: Windows' own speech engine, in the
+active language, on a schedule, with quiet hours and the Azan above everything.
+Its spec (§3) first put the schedule in the scheduler's queue, and its §5 asked
+for the voice through `ot_platform::speech`. Two things had to be settled when
+building it: how speech reaches the one audio output, and whether an announcement
+is a scheduler row.
+
+**Decision.** Speech goes through the WinRT `SpeechSynthesizer`
+(`windows::Media::SpeechSynthesis`): the voices come from `AllVoices`, and the
+synthesised stream is read back as the bytes of a WAV clip and played as
+`ot_media::Clip::Speech` — so it shares the one output stream with the Azan
+(ADR-022), and the Azan wins: an announcement is dropped while a clip is playing,
+never mixed. The schedule is **not** a scheduler row. An announcement has no
+history, no snooze, and a late one is dropped rather than caught up — the
+scheduler's reminders have all three — so `ot_ui::announcement` keeps its own
+single next time from the settings' wall-clock times in the PC's zone, waking at
+least every 30 seconds and recomputing on every settings change. The wall-clock
+arithmetic is what makes both DST-safe.
+
+**Consequences.**
+
+- One more thread in the window, shaped like the weather and prayer services,
+  with the same start/drain/drop pattern; no schema, no migration, no new trigger
+  type, and no announcement rows in the reminder list or history.
+- The voice list is read from Windows, never hard-coded; a missing Malay voice is
+  a normal path — the other language with a notice, or the chime with the setup
+  hint — and the notice stays in the pane's status line and the log, not a toast
+  per hour.
+- WinRT needs the `Media_SpeechSynthesis`, `Media_Core`, `Storage_Streams`,
+  `Foundation_Collections` and `Win32_System_WinRT` features and one
+  `RoInitialize` per thread; the failure paths answer an error, never panic, and
+  a non-Windows build says `NotWindows`.
+- Quiet hours live on the Announcements pane for now, because there is no
+  Settings ▸ Notifications pane yet; they hold weather changes and ordinary
+  reminders as well as the voice, and never hold the Azan or an Alarm.

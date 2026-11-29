@@ -55,6 +55,7 @@ bottom.
 | **Reminders** | The reminder list and editor, categories, lead offsets, snooze defaults. Built: Missed Reminders (FEAT-0045), Your Reminders — a card per reminder (FEAT-0085) — and the editor with each reminder's history (FEAT-0046), and the Snooze section with the catch-up window (FEAT-0043, FEAT-0045) — `docs/specs/reminders.md` §10 |
 | **Prayer** | Location (the consent card, the saved place, city search and coordinates), source (Auto · JAKIM · Calculated), zone picker, calculation method and Asar school, today's times with the source label — as built in FEAT-0057, with per-prayer audio, pre-prayer lead and the Imsak and Dhuha switches to come |
 | **Weather** | Enable, location, units, which condition changes notify |
+| **Announcements** | The time spoken aloud: the switch, the schedule (hourly, every 30 or 15 minutes, start or end of day, custom times), the 12/24-hour choice, the date, the voice with the detected voices and their fallback state, the chime fallback, Speak Now, and quiet hours — `docs/specs/announcements.md` §8 (Phase 7, FEAT-0093) |
 | **Announcements** | Schedule, voice, test button, chime fallback |
 | **Location** | Detected location, manual override, the confirmation step |
 | **Templates** | Per-category title, body, image, accent, sound, style overrides; "Use default text" |
