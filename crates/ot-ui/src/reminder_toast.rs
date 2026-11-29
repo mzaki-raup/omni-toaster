@@ -356,8 +356,9 @@ fn place_note(place: Option<&str>) -> Option<String> {
 /// Syuruk has none of its own and borrows Dhuha's.
 pub fn default_prayer_image(prayer: &str) -> Option<&'static str> {
     Some(match prayer {
+        "imsak" => "@builtin/masjid-subuh",
         "fajr" => "@builtin/masjid-subuh",
-        "syuruk" => "@builtin/masjid-dhuha",
+        "syuruk" | "dhuha" => "@builtin/masjid-dhuha",
         "dhuhr" | "jumuah" => "@builtin/masjid-zohor",
         "asr" => "@builtin/masjid-asar",
         "maghrib" => "@builtin/masjid-maghrib",
@@ -693,7 +694,7 @@ mod tests {
         }
         // A key nobody knows shows as itself rather than as nothing.
         assert!(!crate::prayer_pane::prayer_name("fajr").is_empty());
-        assert_eq!(crate::prayer_pane::prayer_name("imsak"), "imsak");
+        assert_eq!(crate::prayer_pane::prayer_name("bogus"), "bogus");
     }
 
     fn prayer_template(title: Option<&str>, body: Option<&str>, accent: Option<&str>) -> Template {
@@ -862,7 +863,7 @@ mod tests {
                 "{key} is not built in"
             );
         }
-        assert_eq!(default_prayer_image("imsak"), None);
+        assert_eq!(default_prayer_image("bogus"), None);
     }
 
     #[test]

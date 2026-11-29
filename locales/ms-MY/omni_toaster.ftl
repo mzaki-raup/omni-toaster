@@ -830,6 +830,8 @@ prayer-today-nothing = Tiada waktu solat tersedia. Tetapkan lokasi, atau semak s
 # Dipaparkan sebelum ada lokasi untuk dijadikan asas.
 prayer-today-none-yet = Pilih lokasi untuk melihat waktu hari ini.
 # Satu solat dalam senarai hari itu: kedua-dua nama, supaya pembaca mana-mana nama dapat mencarinya. Subuh ialah solat waktu fajar.
+prayer-name-imsak = Imsak
+# Waktu solat Subuh.
 prayer-name-fajr = Subuh (Fajr)
 # Syuruk, yang menamatkan waktu solat Subuh.
 prayer-name-syuruk = Syuruk (Sunrise)
@@ -841,16 +843,21 @@ prayer-name-asr = Asar (Asr)
 prayer-name-maghrib = Maghrib
 # Nama solat Jumaat dalam bahasa Melayu, dengan nama Inggeris di sebelahnya, dalam senarai solat dan pemberitahuannya.
 prayer-name-jumuah = Jumaat (Jumu'ah)
+prayer-name-dhuha = Dhuha
 # Solat waktu malam.
 prayer-name-isha = Isyak (Isha)
 # Tajuk kumpulan tetapan pemberitahuan dalam Tetapan > Solat.
 prayer-notify-heading = Pemberitahuan
 # Kotak semak yang memberi Syuruk (matahari terbit) pemberitahuan tersendiri. Lima waktu solat sehari sentiasa ada satu.
 prayer-notify-syuruk = Beritahu pada Syuruk (Sunrise)
+# Kotak semak yang memberi Imsak (penamat sahur) pemberitahuan tersendiri. Terbatal sehingga dihidupkan; bunyi lalainya ialah denting.
+prayer-notify-imsak = Beritahu untuk Imsak (Penamat Sahur)
+# Kotak semak yang memberi Dhuha (solat sunat pagi) pemberitahuan tersendiri. Terbatal sehingga dihidupkan; bunyi lalainya ialah denting.
+prayer-notify-dhuha = Beritahu untuk Dhuha (Solat Sunat Pagi)
 # Kotak semak yang memberi Jumaat (solat Jumaat) pemberitahuan. Pada hari Jumaat ia menggantikan pemberitahuan Zohor, pada masa yang sama.
 prayer-notify-jumuah = Beritahu untuk Jumaat (Gantikan Zohor pada Hari Jumaat)
 # Petunjuk di bawah kotak semak Syuruk.
-prayer-notify-hint = Lima waktu solat sehari sentiasa mempunyai pemberitahuan.
+prayer-notify-hint = Lima waktu solat sehari sentiasa mempunyai pemberitahuan; Imsak dan Dhuha terbatal sehingga dihidupkan.
 # Label medan nombor bagi berapa lama solat yang terlepas boleh disenaraikan.
 prayer-azan-window-label = Tempoh Solat Terlepas (Minit)
 # Petunjuk di bawah medan itu.

@@ -139,13 +139,14 @@ pub struct Engine {
 /// notification (Imsak and Dhuha).
 fn key_of(prayer: Prayer) -> Option<&'static str> {
     Some(match prayer {
+        Prayer::Imsak => "imsak",
         Prayer::Fajr => "fajr",
         Prayer::Syuruk => "syuruk",
+        Prayer::Dhuha => "dhuha",
         Prayer::Dhuhr => "dhuhr",
         Prayer::Asr => "asr",
         Prayer::Maghrib => "maghrib",
         Prayer::Isha => "isha",
-        _ => return None,
     })
 }
 

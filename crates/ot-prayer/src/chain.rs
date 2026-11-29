@@ -243,9 +243,13 @@ impl Chain<'_> {
                     calculation.preset,
                     calculation.asr,
                 );
+                // Imsak and Dhuha come from JAKIM's own offsets on the calculated
+                // Fajr and Syuruk (FEAT-0087, spec §8).
                 let times: Vec<_> = [
+                    (Prayer::Imsak, day.imsak),
                     (Prayer::Fajr, day.fajr),
                     (Prayer::Syuruk, day.syuruk),
+                    (Prayer::Dhuha, day.dhuha),
                     (Prayer::Dhuhr, day.dhuhr),
                     (Prayer::Asr, day.asr),
                     (Prayer::Maghrib, day.maghrib),
@@ -255,7 +259,7 @@ impl Chain<'_> {
                 .filter_map(|(prayer, at)| Some((prayer, at?)))
                 .collect();
                 // A day with a time missing is a gap, not a day to show.
-                if times.len() == 6 {
+                if times.len() == 8 {
                     let approximate =
                         calculated::is_approximate(calculation.preset, request.in_malaysia);
                     tracing::info!(fallback = wanted, approximate, "prayer times: calculated");
@@ -702,6 +706,43 @@ mod tests {
             }
         );
         assert_eq!(*fetch.calls.borrow(), 0);
+    }
+
+    #[test]
+    fn a_calculated_day_carries_imsak_and_dhuha_too() {
+        // FEAT-0087: the calculated source gives all eight times, the two derived
+        // ones from Fajr and Syuruk by JAKIM's own offsets.
+        let cache = MemoryCache::default();
+        let fetch = StubFetch::failing(FetchError::Network("never".into()));
+        let chain = Chain {
+            cache: &cache,
+            fetch: &fetch,
+            bundled: None,
+        };
+        let Resolution::Times(resolved) = chain.resolve(
+            &request(SourceChoice::Calculated, true, true),
+            &Cancel::new(),
+        ) else {
+            panic!("a calculated day");
+        };
+        let keys: Vec<Prayer> = resolved.times.iter().map(|(prayer, _)| *prayer).collect();
+        assert_eq!(keys, Prayer::ALL, "all eight, in the order of the day");
+        let at = |prayer: Prayer| {
+            resolved
+                .times
+                .iter()
+                .find(|(p, _)| *p == prayer)
+                .map(|(_, at)| *at)
+                .expect("a time")
+        };
+        assert_eq!(
+            (at(Prayer::Fajr).as_second() - at(Prayer::Imsak).as_second()) / 60,
+            calculated::IMSAK_BEFORE_FAJR_MINUTES
+        );
+        assert_eq!(
+            (at(Prayer::Dhuha).as_second() - at(Prayer::Syuruk).as_second()) / 60,
+            calculated::DHUHA_AFTER_SYURUK_MINUTES
+        );
     }
 
     #[test]

@@ -268,9 +268,14 @@ pub enum Reply {
 
 /// The sound a prayer plays when its template never chose one: the full Azan
 /// (Subuh's own for Fajr) for the prayers that are called, and the short chime for
-/// Syuruk, the sunrise, which has no call to prayer (CR-0008).
+/// the ones that have no call to prayer — Syuruk, the sunrise (CR-0008), and
+/// Imsak and Dhuha (FEAT-0087).
 pub fn default_sound(prayer: &str) -> &'static str {
-    if prayer == "syuruk" { "chime" } else { "azan" }
+    if matches!(prayer, "syuruk" | "imsak" | "dhuha") {
+        "chime"
+    } else {
+        "azan"
+    }
 }
 
 /// Which clip a prayer plays: what its template chose — the short chime, the full

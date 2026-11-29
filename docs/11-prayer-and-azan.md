@@ -19,7 +19,7 @@ This is the full spec for prayer times and Azan. There is no
 | Default source | `auto` — JAKIM inside Malaysia, Calculated otherwise |
 | Manual override | Settings ▸ Prayer ▸ Source: Auto · JAKIM · Calculated |
 | JAKIM while abroad | Allowed with a manually chosen Malaysian zone, and a warning that local times may differ |
-| Prayers shown | Subuh, Syuruk, Zohor, Asar, Maghrib, Isyak. Imsak and Dhuha are optional and **hidden until enabled** |
+| Prayers shown | Subuh, Syuruk, Zohor, Asar, Maghrib, Isyak. Imsak and Dhuha are optional and **hidden until enabled** (FEAT-0087), each with the chime for its default sound |
 | Attribution | "Source: JAKIM e-Solat" with the last fetch time, in both languages |
 
 **Why JAKIM is the default in Malaysia:** mosques, schools and government
@@ -256,7 +256,7 @@ As built (FEAT-0056, [ADR-021](08-decisions.md)):
   work stops when the window closes. States: no place yet, loading, the times with
   the label, and "no prayer times are available"; a JAKIM warning shows when
   JAKIM is chosen with no zone, or for a place outside Malaysia. Imsak and Dhuha
-  are not listed until they can be switched on.
+  join the list when their notification is switched on, and only then.
 - **Rounding.** Every place is rounded to two decimals (about 1.1 km) when it
   arrives, whichever way it was found, so a stored or sent coordinate is never
   more precise than that.
@@ -321,11 +321,17 @@ the bundled data present and absent — each must produce the expected label
 - When the zone is in Malaysia and the source is not JAKIM, times are labelled
   **"approximate"**.
 
-As built (FEAT-0054), in `ot_prayer::calculated`: `day(date, place, preset, asr)`
-gives a `CalculatedDay` of six instants — Fajr, Syuruk, Dhuhr, Asar, Maghrib,
-Isha — so no zone is guessed here; a time is `None` where the sun does not reach
-the angle (inside the polar circles), never an invented number. Imsak and Dhuha
-are JAKIM's own and are not calculated. `is_approximate(preset, in_malaysia)` is
+As built (FEAT-0054, FEAT-0087), in `ot_prayer::calculated`:
+`day(date, place, preset, asr)` gives a `CalculatedDay` of eight instants —
+Imsak, Fajr, Syuruk, Dhuha, Dhuhr, Asar, Maghrib, Isha — so no zone is guessed
+here; a time is `None` where the sun does not reach the angle (inside the polar
+circles), never an invented number. Imsak and Dhuha are derived from that Fajr
+and Syuruk by JAKIM's own offsets: ten minutes before Fajr, which JAKIM's tables
+use on every day, and twenty-five after Syuruk, its smallest observed offset (its
+November 2026 tables use twenty-five to twenty-seven). They are `None` exactly
+when their base is, so the polar gap is never filled; where JAKIM is the source,
+its own imsak and dhuha are used instead, as published.
+`is_approximate(preset, in_malaysia)` is
 the "approximate" rule: the Malaysia preset always, any preset in Malaysia. JAKIM
 publishes Dhuhr, Asar, Maghrib and Isha one to three minutes after the calculation
 (a precaution the angles do not carry); no offsets are added, so the label
@@ -333,7 +339,7 @@ publishes Dhuhr, Asar, Maghrib and Isha one to three minutes after the calculati
 
 ## 9. Azan behaviour
 
-- Five daily prayers, plus optional Syuruk and Jumu'ah.
+- Five daily prayers, plus optional Syuruk, Imsak, Dhuha and Jumu'ah.
 - Per prayer: an audio file the user supplies, title, description, image,
   accent colour, a style override, and a "full Azan" or "short chime" choice.
 - Default Azan audio ships with the app where the licence allows
@@ -353,6 +359,19 @@ publishes Dhuhr, Asar, Maghrib and Isha one to three minutes after the calculati
   the name "Jumu'ah (Jumaat)" / "Jumaat (Jumu'ah)", and a pre-prayer reminder of
   its own. Settings ▸ Prayer ▸ Today's Prayer Times still lists Dhuhr's time, which
   is Jumu'ah's on a Friday.
+- **Imsak and Dhuha** (FEAT-0087). Two optional prayers, off by default
+  (`[prayer] notify_imsak`, `notify_dhuha`), each with a template of its own
+  (migration 013, a `category` row like the others'), the short chime as its
+  default sound — neither is a call to prayer — a built-in picture (the pre-dawn
+  masjid for Imsak, the mid-morning one for Dhuha), a pre-prayer reminder of its
+  own once switched on, and its name "Imsak" / "Imsak" and "Dhuha" / "Dhuha" in
+  both languages. They appear in Settings ▸ Prayer ▸ Today's Prayer Times only
+  while switched on, in the order of the day: Imsak before Fajr, Dhuha after
+  Syuruk. The scheduler fires them like the other prayers, and a missed one is
+  listed inside the same catch-up window. Their times come from JAKIM when it is
+  the source and from the calculation's own offsets otherwise (§8), so a user
+  outside Malaysia still gets them; a day whose Fajr or Syuruk the sun does not
+  give has neither.
 - **Pre-prayer reminder** (FEAT-0061). Per prayer, optional and off by default,
   one reminder so many minutes ahead of it — `[prayer] pre_prayer` lists the
   prayers and `pre_prayer_minutes` the lead (1 to 120, 10 by default), both
@@ -374,8 +393,8 @@ publishes Dhuhr, Asar, Maghrib and Isha one to three minutes after the calculati
 As built in the scheduler (FEAT-0058, `ot_sched`):
 
 - **A prayer is a managed reminder** with the trigger `Trigger::Prayer { prayer }`
-  — one row per enabled prayer (`fajr`, `syuruk`, `dhuhr`, `asr`, `maghrib`,
-  `isha`), kept by `Store::sync_prayer_reminders` and hidden from the list in
+  — one row per enabled prayer (`imsak`, `fajr`, `syuruk`, `dhuha`, `dhuhr`,
+  `jumuah`, `asr`, `maghrib`, `isha`), kept by `Store::sync_prayer_reminders` and hidden from the list in
   Settings ▸ Reminders, as the fatigue schedules are. Its stored next time
   survives a restart, which is how a prayer that came due while the app was off
   is found and found missed.
@@ -414,7 +433,8 @@ As built in the scheduler (FEAT-0058, `ot_sched`):
 - **Sound** (FEAT-0060, ADR-022, CR-0008). Each prayer's template has a sound: the
   full Azan that ships in the exe — Subuh's own for Fajr — which is **the
   default** for every called prayer, Jumu'ah included; the short chime, the default
-  for Syuruk, which is not a call; a sound from the Audio library; or silence. A
+  for Syuruk, Imsak and Dhuha, none of which is a call; a sound from the Audio
+  library; or silence. A
   sound is checked before it is copied (20 MB before a byte is read, the format from
   the bytes, a bounded decode of the whole clip up to ten minutes) and stored under
   its hash in `assets/`, through the one import path every upload uses
@@ -437,7 +457,8 @@ As built in the scheduler (FEAT-0058, `ot_sched`):
   `category.icon_id` (migration 010); the toast, the pre-prayer reminder and the Preview
   all carry it through `prayer_spec` and `prayer_before_spec`.
 - **Settings.** `[prayer] notify_syuruk` gives Syuruk its own notification, and
-  `azan_window_minutes` is the catch-up window (1 to 1440, 60 by default); both
+  `notify_imsak` and `notify_dhuha` do the same for the two optional prayers;
+  `azan_window_minutes` is the catch-up window (1 to 1440, 60 by default); all
   have controls in Settings ▸ Prayer ▸ Notifications, with `notify_jumuah` for Jumu'ah (below).
 - **Catch-up.** A missed prayer is listed if it is within the Azan window — one
   hour by default, `Command::SetAzanWindow` — and older ones are dropped with a

@@ -1,7 +1,7 @@
 //! Calculated prayer times (FEAT-0054, ADR-020, `docs/11-prayer-and-azan.md` §8).
 //!
 //! The offline and overseas source, and the last resort when e-Solat and the
-//! cache both fail. It turns a date and a place into the six times of the day
+//! cache both fail. It turns a date and a place into the times of the day
 //! with the `adhan` crate. Times come back as instants, so no zone is guessed
 //! here: a caller that wants a clock reads the instant in the place's own zone.
 
@@ -121,13 +121,27 @@ pub struct Place {
     pub longitude: f64,
 }
 
+/// How far before Fajr Imsak comes, in minutes: JAKIM's own offset, ten minutes
+/// on every day of its November 2026 tables for SGR01, WLY01 and JHR01
+/// (docs/11-prayer-and-azan.md §8).
+pub const IMSAK_BEFORE_FAJR_MINUTES: i64 = 10;
+
+/// How far after Syuruk Dhuha comes, in minutes: JAKIM's smallest offset,
+/// twenty-five minutes across the same tables (it reaches twenty-seven on some
+/// days), used where the calculation stands in for JAKIM (spec §8).
+pub const DHUHA_AFTER_SYURUK_MINUTES: i64 = 25;
+
 /// One day's times. A time is `None` where the sun does not reach the angle it
-/// needs — inside the polar circles — and is never a made-up number.
+/// needs — inside the polar circles — and is never a made-up number. Imsak and
+/// Dhuha are derived from Fajr and Syuruk by JAKIM's own offsets, and are `None`
+/// exactly when those are (FEAT-0087).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct CalculatedDay {
     pub date: Date,
+    pub imsak: Option<Timestamp>,
     pub fajr: Option<Timestamp>,
     pub syuruk: Option<Timestamp>,
+    pub dhuha: Option<Timestamp>,
     pub dhuhr: Option<Timestamp>,
     pub asr: Option<Timestamp>,
     pub maghrib: Option<Timestamp>,
@@ -197,10 +211,20 @@ pub fn day(date: Date, place: Place, preset: Preset, asr: Asr) -> CalculatedDay 
         .map_or(0, |zoned| zoned.timestamp().as_second());
     let noon = midnight_utc + 12 * 3600 - (place.longitude / 15.0 * 3600.0).round() as i64;
     let at = |reading| place_on_day(reading, midnight_utc, noon);
+    let fajr = at(times.fajr);
+    let syuruk = at(times.sunrise);
+    let shifted = |at: Option<Timestamp>, minutes: i64| {
+        at.and_then(|at| {
+            at.checked_add(jiff::SignedDuration::from_mins(minutes))
+                .ok()
+        })
+    };
     CalculatedDay {
         date,
-        fajr: at(times.fajr),
-        syuruk: at(times.sunrise),
+        imsak: shifted(fajr, -IMSAK_BEFORE_FAJR_MINUTES),
+        fajr,
+        syuruk,
+        dhuha: shifted(syuruk, DHUHA_AFTER_SYURUK_MINUTES),
         dhuhr: at(times.dhuhr),
         asr: at(times.asr),
         maghrib: at(times.maghrib),
@@ -415,6 +439,41 @@ mod tests {
     }
 
     #[test]
+    fn imsak_and_dhuha_sit_at_jakims_offsets_from_fajr_and_syuruk() {
+        // FEAT-0087: JAKIM's own imsak and dhuha are used whenever JAKIM is the
+        // source; where the calculation stands in for it they are derived by the
+        // offsets JAKIM's November 2026 tables use — ten minutes before Fajr on
+        // every day, and twenty-five after Syuruk (spec §8).
+        let (_, body, place) = ZONES[0];
+        for jakim_day in days(body) {
+            let calculated = day(jakim_day.date, place, Preset::MalaysiaJakim, Asr::Shafii);
+            let imsak = calculated.imsak.expect("imsak");
+            let fajr = calculated.fajr.expect("fajr");
+            let dhuha = calculated.dhuha.expect("dhuha");
+            let syuruk = calculated.syuruk.expect("syuruk");
+            assert_eq!(
+                (fajr.as_second() - imsak.as_second()) / 60,
+                IMSAK_BEFORE_FAJR_MINUTES,
+                "{}: imsak",
+                jakim_day.date
+            );
+            assert_eq!(
+                (dhuha.as_second() - syuruk.as_second()) / 60,
+                DHUHA_AFTER_SYURUK_MINUTES,
+                "{}: dhuha",
+                jakim_day.date
+            );
+            // And JAKIM's own imsak is the same ten minutes before its Fajr.
+            let theirs = jakim_day.at(Prayer::Imsak).expect("JAKIM's imsak");
+            let their_fajr = jakim_day.at(Prayer::Fajr).expect("JAKIM's fajr");
+            assert_eq!(
+                (their_fajr.as_second() - theirs.as_second()) / 60,
+                IMSAK_BEFORE_FAJR_MINUTES
+            );
+        }
+    }
+
+    #[test]
     fn where_the_sun_does_not_set_there_is_no_time_not_an_invented_one() {
         // Tromso at midsummer: no sunrise, and Dhuhr still exists.
         let tromso = Place {
@@ -429,6 +488,10 @@ mod tests {
         );
         assert_eq!(june.syuruk, None);
         assert!(june.dhuhr.is_some());
+        // The derived pair follow their bases into the gap rather than inventing a
+        // time (FEAT-0087).
+        assert_eq!(june.imsak, None);
+        assert_eq!(june.dhuha, None);
     }
 
     #[test]
