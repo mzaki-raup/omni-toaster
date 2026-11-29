@@ -356,7 +356,16 @@ fn the_supervisor_restarts_a_crashed_worker_with_the_same_data_dir() {
         "the restarted worker should exit cleanly:\n{stdout}\n{}",
         String::from_utf8_lossy(&output.stderr)
     );
-    let data_folder = format!("Data folder: {}", data.display());
+    // The app canonicalizes the folder it was given, which on a CI machine can
+    // turn tempfile's 8.3 spelling (RUNNER~1) into the long one, so compare the
+    // canonical form rather than the one the test typed.
+    let canonical = std::fs::canonicalize(&data).expect("the data folder exists");
+    let shown = canonical.display().to_string();
+    let shown = shown
+        .strip_prefix(r"\\?")
+        .map(|rest| rest.strip_prefix('\\').unwrap_or(rest))
+        .unwrap_or(&shown);
+    let data_folder = format!("Data folder: {shown}");
     assert_eq!(
         stdout.matches("Data folder:").count(),
         2,
