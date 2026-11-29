@@ -133,7 +133,7 @@ Change Request : CR-0010
 
 ---
 
-## v0.8.0 — Planned
+## v0.8.0 — Done 2026-11-29
 
 The owner's list of 2026-11-27: toast polish, then Libraries (icons, images, audio) and
 everything that picks from them. FEAT-0084 comes first for FEAT-0086, FEAT-0088 and
