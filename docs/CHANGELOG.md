@@ -7,9 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 ## Unreleased
 
+- (nothing yet)
+
+## 0.29.0 — 2026-11-29
+
 ### Added
 
-- **Imsak and Dhuha** can each have their own notification in Settings ▸ Prayer, off by default, with the chime as their default sound; both appear in the day's times only while switched on, and the calculation derives their times from Fajr and Syuruk by JAKIM's offsets (FEAT-0087).
+- Imsak and Dhuha notifications (cec4b5b3)
 
 ## 0.28.0 — 2026-11-29
 
