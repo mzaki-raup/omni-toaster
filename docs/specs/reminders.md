@@ -175,8 +175,9 @@ priority** and is never suppressed
 [05-data-model-and-storage.md](../05-data-model-and-storage.md). Migration
 `003_locale_keys.sql` belongs to this phase — it was planned as `002`, which
 Phase 2's `002_asset_label.sql` took. A reminder also carries its own picture,
-accent and sound (`image_id`, `accent_color`, `sound_mode` and `sound_id`,
-migration 011, FEAT-0086); each is NULL for its type's default.
+header icon, accent and sound (`image_id`, `icon_id`, `accent_color`,
+`sound_mode` and `sound_id`, migrations 011 and 012, FEAT-0086 and FEAT-0091);
+each is NULL for its type's default, and the icon for the app's own after that.
 
 `notification_log` records every fire with its action and source, which is what
 makes the history pane and the "did it actually fire?" question answerable. It
@@ -210,8 +211,9 @@ As built (FEAT-0046), top to bottom: Missed Reminders (§6); Your Reminders,
 with New Reminder, a loading and an empty state, and each row's card — its title
 and "type · next …" (or "· snoozed until …", "· done"), formatted once when the
 list arrives and drawn only while in view (FEAT-0085); the editor — Title, Details, Type (the
-twelve), Picture (the Images library), Accent, Sound (silence, the short chime
-or an Audio library clip; FEAT-0086), Date and Time (the shared date and time
+twelve), Icon (the Icons then the Images library; FEAT-0091), Picture (the Images
+library), Accent, Sound (silence, the short chime or an Audio library clip;
+FEAT-0086), Date and Time (the shared date and time
 fields), Remind Me Before (any
 number of amount and unit rows), Repeat (Never, Days, Weeks, Months, Years)
 with Repeat Every and, for Weeks, the weekdays; Save, Cancel and Delete — then
@@ -224,11 +226,12 @@ Snooze section (§5) and the catch-up window (§6).
   Deleting keeps the reminder's history rows, unlinked, until they age out.
 - Saving an edit sets the reminder active again: a finished one-off moved to
   a later time fires, and a waiting snooze is replaced by the edited time.
-- A reminder's own picture, accent and sound are saved with it (FEAT-0086). Empty
-  is its type's template's, then the built-in picture and the global accent; an
-  empty sound is silence, which a reminder always was. Removing a library entry
-  that a reminder uses asks first and clears the reference, so the toast falls
-  back rather than naming a file that is gone.
+- A reminder's own picture, header icon, accent and sound are saved with it
+  (FEAT-0086, FEAT-0091). Empty is its type's template's, then the built-in
+  picture, the app's own icon and the global accent; an empty sound is silence,
+  which a reminder always was. Removing a library entry that a reminder uses asks
+  first and clears the reference, so the toast falls back rather than naming a
+  file that is gone.
 - The snooze length is the pane's one setting for every reminder; a
   per-reminder snooze length would need a column and is not built.
 - The reminders live on their own thread with their own connection, like the
@@ -347,18 +350,20 @@ FEAT-0039 to FEAT-0048 in `docs/TASKS.md` under `v0.4.0`.
   recorded `shown`, and Dismiss and Open record `dismissed` and `opened`,
   sent to the scheduler's thread, which holds the store. Open brings Settings
   forward; landing on the reminder is FEAT-0046's pane.
-- **A reminder's own picture, accent and sound (FEAT-0086).** The editor has
-  Picture, Accent and Sound rows: the picture lists the Images library with the
+- **A reminder's own picture, header icon, accent and sound (FEAT-0086,
+  FEAT-0091).** The editor has Icon, Picture, Accent and Sound rows: the icon
+  lists the Icons then the Images library (a header takes either) with the app's
+  own icon as the empty choice, the picture lists the Images library with the
   type's built-in picture as the empty choice, the accent is a checkbox and a
   colour, and the sound is silence (the default), the short chime or the Audio
   library, with "Upload a New …" last in each. They are stored on `reminder`
-  (migration 011): `image_id` and `sound_id` reference `asset`, so removing an
-  entry clears it, the Libraries pane's in-use question counts a reminder too,
-  and the toast falls back to the type's template and then the built-in picture
-  and global accent. `reminder_toast::content` takes the reminder's own picture
-  and accent first; `reminder_toast::clip_for` its own sound first, then its
-  type's template's, then silence. The sound stops with the toast, as a prayer's
-  does.
+  (migrations 011 and 012): `image_id`, `icon_id` and `sound_id` reference
+  `asset`, so removing an entry clears it, the Libraries pane's in-use question
+  counts a reminder too, and the toast falls back to the type's template and
+  then the built-in picture, the app's own icon and the global accent.
+  `reminder_toast::content` takes the reminder's own picture, icon and accent
+  first; `reminder_toast::clip_for` its own sound first, then its type's
+  template's, then silence. The sound stops with the toast, as a prayer's does.
 - **Snooze (FEAT-0043).** §5 as written: Snooze on a reminder's toast sends
   `Command::Snooze` with the fire's count so far and the current length and
   limit; the scheduler records the snooze, a `snoozed` history row and the

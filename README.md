@@ -60,7 +60,7 @@ header icon, image, accent colour, sound and style overrides — in both languag
 
 Reminders are made and edited in Settings ▸ Reminders: a title and details
 in your own words, one of the types above, a date and a time, any number of
-"remind me before" times, and a repeat — and, if you want, its own picture,
+"remind me before" times, and a repeat — and, if you want, its own icon, picture,
 accent colour and sound chosen from your Libraries, so one reminder can look
 and sound unlike its type. The editor says what is wrong under
 the field it is about, and deleting a reminder or clearing its history asks

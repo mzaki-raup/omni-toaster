@@ -80,10 +80,15 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         "011_reminder_media.sql",
         include_str!("../migrations/011_reminder_media.sql"),
     ),
+    (
+        12,
+        "012_reminder_icon.sql",
+        include_str!("../migrations/012_reminder_icon.sql"),
+    ),
 ];
 
 /// The schema version this build migrates to: the last migration's number.
-pub const SCHEMA_VERSION: i64 = 11;
+pub const SCHEMA_VERSION: i64 = 12;
 
 /// The database file, relative to the data root.
 const DB_RELATIVE_PATH: &str = "data/omnitoaster.db";
@@ -262,7 +267,7 @@ mod tests {
     #[test]
     fn a_fresh_database_migrates_to_the_latest_version() {
         let store = Store::open_in_memory().expect("opens");
-        assert_eq!(store.schema_version().expect("version"), 11);
+        assert_eq!(store.schema_version().expect("version"), 12);
     }
 
     #[test]
@@ -304,13 +309,13 @@ mod tests {
         {
             let store = Store::open(dir.path()).expect("first open");
             store.set_setting("theme", "dark").expect("write");
-            assert_eq!(store.schema_version().expect("version"), 11);
+            assert_eq!(store.schema_version().expect("version"), 12);
         }
 
         // Re-opening must not re-run 001 — which would fail on the existing
         // tables — and must leave the data alone.
         let store = Store::open(dir.path()).expect("second open");
-        assert_eq!(store.schema_version().expect("version"), 11);
+        assert_eq!(store.schema_version().expect("version"), 12);
         assert_eq!(
             store.setting("theme").expect("read").as_deref(),
             Some("dark"),
@@ -339,7 +344,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 11);
+        assert_eq!(store.schema_version().expect("version"), 12);
         let label: String = store
             .connection()
             .query_row("SELECT label FROM asset WHERE sha256 = 'abc'", [], |row| {
@@ -376,7 +381,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 11);
+        assert_eq!(store.schema_version().expect("version"), 12);
         let conn = store.connection();
 
         let (title, key, lang): (String, Option<String>, Option<String>) = conn
@@ -432,7 +437,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 11);
+        assert_eq!(store.schema_version().expect("version"), 12);
         let conn = store.connection();
         let title: String = conn
             .query_row("SELECT title FROM reminder WHERE id = 1", [], |row| {
@@ -476,7 +481,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 11);
+        assert_eq!(store.schema_version().expect("version"), 12);
         let prayer = store.location().expect("reads").expect("the prayer place");
         let weather = store
             .weather_location()
@@ -523,7 +528,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 11);
+        assert_eq!(store.schema_version().expect("version"), 12);
         let fajr = store
             .template_for_prayer("fajr")
             .expect("reads")
@@ -560,7 +565,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 11);
+        assert_eq!(store.schema_version().expect("version"), 12);
         let reminder = store.reminder(5).expect("reads").expect("kept");
         assert_eq!(reminder.draft.title, "Bayar bil", "kept");
         assert_eq!(
@@ -568,6 +573,62 @@ mod tests {
             "and no picture until one is chosen"
         );
         assert_eq!(reminder.draft.sound_mode, None, "and silence");
+    }
+
+    #[test]
+    fn a_version_11_database_gains_the_reminder_icon_and_keeps_its_reminder() {
+        // 012 on an existing database (FEAT-0091): the file as v0.26.0 left it, its
+        // reminder with a picture, an accent and a sound of its own.
+        let dir = tempfile::tempdir().expect("temp dir");
+        std::fs::create_dir_all(dir.path().join("data")).expect("mkdir");
+        {
+            let conn =
+                Connection::open(dir.path().join(DB_RELATIVE_PATH)).expect("a version 11 file");
+            for migration in &MIGRATIONS[..11] {
+                conn.execute_batch(migration.2)
+                    .expect("an earlier migration");
+            }
+            conn.pragma_update(None, "user_version", 11i64)
+                .expect("version 11");
+            conn.execute(
+                "INSERT INTO asset (sha256, kind, relative_path, bytes, created_at) \
+                 VALUES ('abc', 'image', 'assets/bill.png', 10, 'now')",
+                [],
+            )
+            .expect("an asset");
+            conn.execute(
+                "INSERT INTO reminder (id, title, authored_lang, image_id, accent_color, \
+                 sound_mode, trigger_type, trigger_json, created_at, updated_at) \
+                 VALUES (5, 'Bayar bil', 'ms-MY', 'abc', '#112233', 'chime', 'at', \
+                 ?1, 'now', 'now')",
+                [r#"{"kind":"at","at":"2026-12-25T09:00:00"}"#],
+            )
+            .expect("a reminder");
+        }
+
+        let store = Store::open(dir.path()).expect("migrates");
+        assert_eq!(store.schema_version().expect("version"), 12);
+        let reminder = store.reminder(5).expect("reads").expect("kept");
+        assert_eq!(reminder.draft.title, "Bayar bil", "kept");
+        assert_eq!(
+            reminder.draft.image.as_deref(),
+            Some("assets/bill.png"),
+            "its picture is kept"
+        );
+        assert_eq!(
+            reminder.draft.accent_color.as_deref(),
+            Some("#112233"),
+            "its accent is kept"
+        );
+        assert_eq!(
+            reminder.draft.sound_mode.as_deref(),
+            Some("chime"),
+            "its sound is kept"
+        );
+        assert_eq!(
+            reminder.draft.icon, None,
+            "and the type's icon until one is chosen"
+        );
     }
 
     #[test]
@@ -656,7 +717,7 @@ mod tests {
                 error,
                 StoreError::FromTheFuture {
                     found: 99,
-                    known: 11
+                    known: 12
                 }
             ),
             "got {error:?}"

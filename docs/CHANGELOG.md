@@ -7,7 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 ## Unreleased
 
-- (nothing yet)
+### Added
+
+- Each reminder can have its own **header icon**, from the Icons or Images library, on top of its type's (FEAT-0091).
 
 ## 0.27.0 — 2026-11-29
 

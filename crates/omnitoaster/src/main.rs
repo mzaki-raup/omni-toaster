@@ -488,6 +488,7 @@ fn test_reminder(store: &ot_store::Store, spec: &str) -> Option<(i64, Option<jif
         body: None,
         authored_lang: "en-US".to_owned(),
         image: None,
+        icon: None,
         accent_color: None,
         sound_mode: None,
         sound: None,

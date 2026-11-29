@@ -95,7 +95,7 @@ category          (id, kind, prayer_key | weather_key | type_key,   -- keys, not
 reminder          (id, category_id, title, body, trigger_type, trigger_json,
                    recurrence_json, next_fire_at, status, created_at, updated_at,
                    authored_lang,                          -- 'en-US' | 'ms-MY'; instants are UTC text
-                   image_id, accent_color, sound_mode, sound_id)  -- the reminder's own, NULL = its type's
+                   image_id, icon_id, accent_color, sound_mode, sound_id)  -- the reminder's own; NULL = its type's, then the app's
 snooze_log        (id, reminder_id, snoozed_until, count)   -- count: the snooze's place in its fire's chain
 notification_log  (id, reminder_id, fired_at, action, source)
 asset             (id, sha256 PK, kind, relative_path, bytes, created_at,
@@ -141,6 +141,7 @@ edited once it has shipped; a correction is a new migration.
 | `010_template_icon.sql` | 6 | `category.icon_id`, a template's header icon from the Icons library (FEAT-0088); NULL is the app's own icon. It references `asset` like `image_id` and `sound_id`, so a removal clears it and "in use" sees it |
 
 | `011_reminder_media.sql` | 4 | `reminder.image_id`, `accent_color`, `sound_mode` and `sound_id`: a reminder's own picture, accent and sound, each NULL for its type's default (FEAT-0086). The two ids reference `asset`, so a removed entry is cleared and "in use" sees it |
+| `012_reminder_icon.sql` | 4 | `reminder.icon_id`: a reminder's own header icon, from the Icons or Images library, NULL for its type's and then the app's own (FEAT-0091). It references `asset`, so a removed entry is cleared and "in use" sees it |
 
 Every migration is tested on both a fresh database and an existing one
 ([.claude/rules/testing.md](../.claude/rules/testing.md)).

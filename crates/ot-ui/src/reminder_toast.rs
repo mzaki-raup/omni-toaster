@@ -34,14 +34,20 @@ pub fn content(
     let body = non_empty(reminder.draft.body.as_deref())
         .or_else(|| non_empty(template.and_then(|t| t.custom_body.as_deref())))
         .map_or_else(|| ot_i18n::text(&format!("{type_key}-body")), str::to_owned);
-    // The reminder's own picture and accent win, then its type's template, then the
-    // built-in picture and the global accent (FEAT-0086).
+    // The reminder's own picture, header icon and accent win, then its type's
+    // template, then the built-in picture, the app's icon and the global accent
+    // (FEAT-0086, FEAT-0091).
     let image = reminder
         .draft
         .image
         .clone()
         .or_else(|| template.and_then(|t| t.image.clone()))
         .or_else(|| default_image(type_key).map(str::to_owned));
+    let icon = reminder
+        .draft
+        .icon
+        .clone()
+        .or_else(|| template.and_then(|t| t.icon.clone()));
     let accent = reminder
         .draft
         .accent_color
@@ -53,6 +59,7 @@ pub fn content(
         title,
         body,
         app_name: ot_i18n::text("toast-app-name"),
+        icon,
         image,
         accent,
         timestamp,
@@ -438,6 +445,7 @@ mod tests {
                 body: body.map(str::to_owned),
                 authored_lang: "ms-MY".to_owned(),
                 image: None,
+                icon: None,
                 accent_color: None,
                 sound_mode: None,
                 sound: None,
@@ -534,28 +542,46 @@ mod tests {
     }
 
     #[test]
-    fn a_reminders_own_picture_accent_and_sound_beat_its_types_and_empty_falls_back() {
+    fn a_reminders_own_picture_icon_accent_and_sound_beat_its_types_and_empty_falls_back() {
         let mut own = reminder("Meeting", None);
         own.draft.image = Some("assets/meeting.png".to_owned());
+        own.draft.icon = Some("assets/mark.png".to_owned());
         own.draft.accent_color = Some("#336699".to_owned());
         own.draft.sound_mode = Some("file".to_owned());
         own.draft.sound = Some("assets/bell.wav".to_owned());
         let mut type_template = template("reminder-appointment");
         type_template.image = Some("assets/type.png".to_owned());
+        type_template.icon = Some("assets/type-mark.png".to_owned());
         type_template.accent_color = Some("#112233".to_owned());
         let own_content = content(&own, Some(&type_template), None);
         assert_eq!(own_content.image.as_deref(), Some("assets/meeting.png"));
         assert_eq!(
+            own_content.icon.as_deref(),
+            Some("assets/mark.png"),
+            "its own header icon beats the type's"
+        );
+        assert_eq!(
             own_content.accent,
             Some(ot_toast::Rgba::new(0x33, 0x66, 0x99, 0xff))
         );
-        // Empty is the type's picture and accent; empty there is the built-in.
+        // Empty is the type's picture, icon and accent; empty there is the built-in,
+        // the app's own icon and the global accent.
         let plain = reminder("Meeting", None);
         let from_type = content(&plain, Some(&type_template), None);
         assert_eq!(from_type.image.as_deref(), Some("assets/type.png"));
         assert_eq!(
+            from_type.icon.as_deref(),
+            Some("assets/type-mark.png"),
+            "the type's icon"
+        );
+        assert_eq!(
             from_type.accent,
             Some(ot_toast::Rgba::new(0x11, 0x22, 0x33, 0xff))
+        );
+        assert_eq!(
+            content(&reminder("Meeting", None), None, None).icon,
+            None,
+            "and with neither, the app's own icon"
         );
 
         // The sound is its own, else its type's template's, else silence.
@@ -929,6 +955,7 @@ mod tests {
             custom_body: Some("Bring the washing in".into()),
             accent_color: Some("#112233".into()),
             image: Some("assets/mine.png".into()),
+            icon: None,
             ..Template::default()
         };
         let spec = weather_spec(&prefs, &storm, Some(&own), None, None);

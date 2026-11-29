@@ -213,6 +213,9 @@ pub struct ReminderDraft {
     /// The reminder's own picture, a relative path under the data folder; `None` is
     /// the type's default. Written as the asset's `sha256`.
     pub image: Option<String>,
+    /// Its own header icon, a relative path under the data folder; `None` is the
+    /// type's, then the app's own. Written as the asset's `sha256`.
+    pub icon: Option<String>,
     /// Its own accent, `#rrggbb`; `None` is the type's (or the app's) default.
     pub accent_color: Option<String>,
     /// `chime`, `file` or `none`; `None` is silence, a reminder's default.
@@ -360,6 +363,7 @@ struct RawRow {
     next_fire_at: Option<String>,
     status: String,
     image: Option<String>,
+    icon: Option<String>,
     accent_color: Option<String>,
     sound_mode: Option<String>,
     sound: Option<String>,
@@ -378,9 +382,10 @@ impl RawRow {
             next_fire_at: row.get(7)?,
             status: row.get(8)?,
             image: row.get(9)?,
-            accent_color: row.get(10)?,
-            sound_mode: row.get(11)?,
-            sound: row.get(12)?,
+            icon: row.get(10)?,
+            accent_color: row.get(11)?,
+            sound_mode: row.get(12)?,
+            sound: row.get(13)?,
         })
     }
 
@@ -413,6 +418,7 @@ impl RawRow {
                 body: self.body,
                 authored_lang: self.authored_lang.unwrap_or_default(),
                 image: self.image,
+                icon: self.icon,
                 accent_color: self.accent_color,
                 sound_mode: self.sound_mode,
                 sound: self.sound,
@@ -443,11 +449,12 @@ impl Store {
         let (trigger, recurrence) = encode(draft)?;
         self.conn.execute(
             "INSERT INTO reminder (category_id, title, body, authored_lang, image_id, \
-             accent_color, sound_mode, sound_id, trigger_type, trigger_json, recurrence_json, \
-             status, created_at, updated_at) \
+             icon_id, accent_color, sound_mode, sound_id, trigger_type, trigger_json, \
+             recurrence_json, status, created_at, updated_at) \
              VALUES (?1, ?2, ?3, ?4, \
-             (SELECT sha256 FROM asset WHERE relative_path = ?5), ?6, ?7, \
-             (SELECT sha256 FROM asset WHERE relative_path = ?8), ?9, ?10, ?11, 'active', \
+             (SELECT sha256 FROM asset WHERE relative_path = ?5), \
+             (SELECT sha256 FROM asset WHERE relative_path = ?6), ?7, ?8, \
+             (SELECT sha256 FROM asset WHERE relative_path = ?9), ?10, ?11, ?12, 'active', \
              strftime('%Y-%m-%dT%H:%M:%fZ', 'now'), strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
             params![
                 draft.category_id,
@@ -455,6 +462,7 @@ impl Store {
                 draft.body,
                 draft.authored_lang,
                 draft.image,
+                draft.icon,
                 draft.accent_color,
                 draft.sound_mode,
                 draft.sound,
@@ -474,9 +482,11 @@ impl Store {
             .query_row(
                 "SELECT r.id, r.category_id, r.title, r.body, r.authored_lang, \
                  r.trigger_json, r.recurrence_json, r.next_fire_at, r.status, \
-                 image.relative_path, r.accent_color, r.sound_mode, sound.relative_path \
+                 image.relative_path, icon.relative_path, r.accent_color, r.sound_mode, \
+                 sound.relative_path \
                  FROM reminder r \
                  LEFT JOIN asset image ON image.sha256 = r.image_id \
+                 LEFT JOIN asset icon ON icon.sha256 = r.icon_id \
                  LEFT JOIN asset sound ON sound.sha256 = r.sound_id \
                  WHERE r.id = ?1",
                 params![id],
@@ -492,9 +502,10 @@ impl Store {
         let mut stmt = self.conn.prepare(
             "SELECT r.id, r.category_id, r.title, r.body, r.authored_lang, r.trigger_json, \
              r.recurrence_json, r.next_fire_at, r.status, image.relative_path, \
-             r.accent_color, r.sound_mode, sound.relative_path \
+             icon.relative_path, r.accent_color, r.sound_mode, sound.relative_path \
              FROM reminder r \
              LEFT JOIN asset image ON image.sha256 = r.image_id \
+             LEFT JOIN asset icon ON icon.sha256 = r.icon_id \
              LEFT JOIN asset sound ON sound.sha256 = r.sound_id \
              ORDER BY r.id",
         )?;
@@ -516,9 +527,10 @@ impl Store {
         let (trigger, recurrence) = encode(draft)?;
         let changed = self.conn.execute(
             "UPDATE reminder SET category_id = ?2, title = ?3, body = ?4, authored_lang = ?5, \
-             image_id = (SELECT sha256 FROM asset WHERE relative_path = ?6), accent_color = ?7, \
-             sound_mode = ?8, sound_id = (SELECT sha256 FROM asset WHERE relative_path = ?9), \
-             trigger_type = ?10, trigger_json = ?11, recurrence_json = ?12, \
+             image_id = (SELECT sha256 FROM asset WHERE relative_path = ?6), \
+             icon_id = (SELECT sha256 FROM asset WHERE relative_path = ?7), accent_color = ?8, \
+             sound_mode = ?9, sound_id = (SELECT sha256 FROM asset WHERE relative_path = ?10), \
+             trigger_type = ?11, trigger_json = ?12, recurrence_json = ?13, \
              next_fire_at = NULL, \
              updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?1",
             params![
@@ -528,6 +540,7 @@ impl Store {
                 draft.body,
                 draft.authored_lang,
                 draft.image,
+                draft.icon,
                 draft.accent_color,
                 draft.sound_mode,
                 draft.sound,
@@ -570,6 +583,7 @@ impl Store {
                 body: None,
                 authored_lang: "en-US".to_owned(),
                 image: None,
+                icon: None,
                 accent_color: None,
                 sound_mode: None,
                 sound: None,
@@ -628,6 +642,7 @@ impl Store {
                 body: None,
                 authored_lang: "en-US".to_owned(),
                 image: None,
+                icon: None,
                 accent_color: None,
                 sound_mode: None,
                 sound: None,
@@ -946,6 +961,7 @@ mod tests {
             body: Some("Sebelum 25hb".to_owned()),
             authored_lang: "ms-MY".to_owned(),
             image: None,
+            icon: None,
             accent_color: None,
             sound_mode: None,
             sound: None,
@@ -1018,7 +1034,7 @@ mod tests {
     }
 
     #[test]
-    fn a_reminders_own_picture_accent_and_sound_are_saved_and_read_back() {
+    fn a_reminders_own_picture_icon_accent_and_sound_are_saved_and_read_back() {
         use crate::library::{Kind, Removal};
         let dir = tempfile::tempdir().expect("a scratch folder");
         let store = Store::open_in_memory().expect("opens");
@@ -1032,28 +1048,35 @@ mod tests {
             )
             .expect("the image");
         store
+            .add_entry(Kind::Icon, "icon-sha", "assets/mark.png", 8, "Mark")
+            .expect("the icon");
+        store
             .add_entry(Kind::Audio, "sound-sha", "assets/bell.wav", 12, "Bell")
             .expect("the sound");
         let mut own = draft();
         own.image = Some("assets/meeting.png".to_owned());
+        own.icon = Some("assets/mark.png".to_owned());
         own.accent_color = Some("#336699".to_owned());
         own.sound_mode = Some("file".to_owned());
         own.sound = Some("assets/bell.wav".to_owned());
         let id = store.create_reminder(&own).expect("creates");
         let saved = store.reminder(id).expect("reads").expect("exists");
         assert_eq!(saved.draft.image.as_deref(), Some("assets/meeting.png"));
+        assert_eq!(saved.draft.icon.as_deref(), Some("assets/mark.png"));
         assert_eq!(saved.draft.accent_color.as_deref(), Some("#336699"));
         assert_eq!(saved.draft.sound_mode.as_deref(), Some("file"));
         assert_eq!(saved.draft.sound.as_deref(), Some("assets/bell.wav"));
 
         // An edit carries them too, and an empty choice is stored as nothing.
         own.image = None;
+        own.icon = None;
         own.accent_color = None;
         own.sound_mode = Some("chime".to_owned());
         own.sound = None;
         assert!(store.update_reminder(id, &own).expect("updates"));
         let edited = store.reminder(id).expect("reads").expect("exists");
         assert_eq!(edited.draft.image, None);
+        assert_eq!(edited.draft.icon, None);
         assert_eq!(edited.draft.accent_color, None);
         assert_eq!(edited.draft.sound_mode.as_deref(), Some("chime"));
         assert_eq!(edited.draft.sound, None);
@@ -1061,6 +1084,7 @@ mod tests {
         // Removing a library entry clears the reference in the same statement, so
         // the reminder falls back to its type's default instead of a file that is gone.
         own.image = Some("assets/meeting.png".to_owned());
+        own.icon = Some("assets/mark.png".to_owned());
         own.sound_mode = Some("file".to_owned());
         own.sound = Some("assets/bell.wav".to_owned());
         assert!(store.update_reminder(id, &own).expect("updates again"));
@@ -1076,10 +1100,28 @@ mod tests {
         let after = store.reminder(id).expect("reads").expect("exists");
         assert_eq!(after.draft.image, None);
         assert_eq!(
+            after.draft.icon.as_deref(),
+            Some("assets/mark.png"),
+            "the icon is another entry and is kept"
+        );
+        assert_eq!(
             after.draft.sound.as_deref(),
             Some("assets/bell.wav"),
             "the sound is kept"
         );
+
+        // Removing the icon's own entry clears that reference too, in the same
+        // statement.
+        let icon_file = dir.path().join("assets/mark.png");
+        std::fs::write(&icon_file, b"png").expect("write");
+        assert_eq!(
+            store
+                .remove_from_library(dir.path(), "icon-sha", true)
+                .expect("removed"),
+            Removal::Removed
+        );
+        let no_icon = store.reminder(id).expect("reads").expect("exists");
+        assert_eq!(no_icon.draft.icon, None);
     }
 
     #[test]
@@ -1095,10 +1137,19 @@ mod tests {
                 "Meeting",
             )
             .expect("the image");
+        store
+            .add_entry(Kind::Icon, "icon-sha", "assets/mark.png", 8, "Mark")
+            .expect("the icon");
         let mut own = draft();
         own.image = Some("assets/meeting.png".to_owned());
+        own.icon = Some("assets/mark.png".to_owned());
         let id = store.create_reminder(&own).expect("creates");
         assert_eq!(store.templates_using("image-sha").expect("uses"), vec![id]);
+        assert_eq!(
+            store.templates_using("icon-sha").expect("uses"),
+            vec![id],
+            "its header icon counts too"
+        );
         assert!(matches!(
             store.remove_from_library(std::path::Path::new("D:/unused"), "image-sha", false),
             Ok(crate::library::Removal::InUse(users)) if users == vec![id]

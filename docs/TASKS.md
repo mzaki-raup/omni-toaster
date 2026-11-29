@@ -126,7 +126,7 @@ Refs: BUG-0003
 
 ```
 Version : v0.5.1
-Features : FEAT-0091
+Features : FEAT-0092
 Bugs : BUG-0020
 Change Request : CR-0010
 ```
@@ -250,6 +250,18 @@ FEAT-0089; the toast items and the Prayer items are independent of it. Branch
 - [x] App: `--data-dir ./tmp-data` — set a short duration; a prayer test toast goes away by itself, and an Azan with its sound still plays to its end — scratch `--data-dir` with the debug build, English, Dark: Settings ▸ Prayer's Prayer Toast Duration taken from "Until Dismissed" to "5 seconds" (the file then reads `[prayer] toast_seconds = 5`); Preview Toast with the Fajr template's default Full Azan: the toast appeared (captured) and eight seconds later no toast window was left — it dismissed itself instead of staying to the ten-minute cap — and the log has `playing a clip clip=AzanSubuh` with no `the clip was stopped` after the toast closed, so the Azan kept playing. **Not made:** hearing the sound, pressing Dismiss on a self-dismissing toast (the stop is in the button path, tested by construction, not clicked), the default's ten-minute cap in the app, hover pause (the model's, unchanged and tested in `ot-toast`), Malay and Light/System themes
 - [x] Docs: spec · README · CHANGELOG · CHECKLIST · GOTCHAS — docs/specs/toast.md §6 · docs/11-prayer-and-azan.md §9 (the toast and the sound) · both READMEs · CHANGELOG · CHECKLIST; GOTCHAS: nothing new
 - **Notes:** The owner chose one duration for all prayer toasts, not one per prayer. **Interpretation of "the current behaviour is the default":** Until Dismissed keeps the persistent, ten-minute-capped toast of FEAT-0058; a chosen duration makes it an ordinary timed toast. A toast that dismisses itself leaves its Azan playing (the window tracks it separately from the toasts whose sound stops with them), and pressing Dismiss still stops the clip **Released:** v0.26.0 on 2026-11-29 - release run 129 on `c7d5185` green with the six assets on Forgejo (`d60de21`), and the GitHub mirror published its own v0.26.0 from the same commit.
+
+### FEAT-0091 · A reminder's own header icon, from the libraries
+- **State:** Completed · **Spec:** docs/specs/reminders.md §9 and §10 · docs/specs/toast.md §8.1
+- **Branch:** feat/reminder-icon
+- **Source:** the owner's request of 2026-11-29: "make for each reminder also can have own icon"
+- [x] Each reminder can choose its own header icon — an icon or an image from the libraries — on top of its type's template's, then the app's own; migration 012 adds `reminder.icon_id`, the store saves and reads it, removing a library entry clears it, and "in use" sees it
+- [x] The editor has an Icon row beside the picture, accent and sound rows, with Upload a New Icon, and the toast wears the icon (its own, then its type's, then the app's)
+- [x] Test: the store round-trips the icon and clears it with its entry, a reminder's icon counts as in use, the editor round-trips it, and the toast prefers the reminder's own over its type's; mutation-checked by dropping the toast's precedence and by making the update write no icon, both caught
+- [x] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test — all passed with no OmniToaster copy running: fmt and clippy clean, 700 tests, deny's four passes, and "6 checks, all ok"
+- [ ] App: `--data-dir ./tmp-data` — choose an icon for a reminder, save, and see it in the editor and on the toast — scratch `--data-dir` with an icon library entry (a 32 x 32 PNG named Star, inserted as the importer would) and one reminder: the editor's new Icon row showed App Icon, its dropdown listed App Icon, Star and Upload a New Icon, Star was chosen and Save wrote `icon_id = 'star-sha'`; the editor then showed Star with "Your settings are saved", and the reminder fired with the toast's header wearing Star (`a reminder fire became a toast`). Malay: the row reads Ikon, Star. **Not made:** uploading an icon from the dialog inside the reminder editor (the same importer as the prayer pane, whose upload tests already cover it), the type-template fallback and the app-icon fallback in the running app (unit-tested), and Light and System themes
+- [x] Docs: spec · toast spec · docs/05 · READMEs · CHANGELOG · TASKS · CHECKLIST · GOTCHAS — docs/specs/reminders.md §9 and §10 · docs/specs/toast.md §8.1 (the icon sentence) · docs/05 (the reminder columns and migration 012) · both READMEs · CHANGELOG · CHECKLIST · docs/screenshots/README.md; settings-reminders.png and settings-reminders-ms.png retaken with the Icon row; GOTCHAS: nothing new
+- **Notes:** The owner's earlier reminder media (FEAT-0086) gave each reminder a picture, accent and sound; the templates' icons were FEAT-0088's. This row mirrors the prayer and weather editors: Icons first, then Images, because a header takes either; no new Fluent strings.
 
 ## v0.7.1 — In-Progress
 

@@ -215,7 +215,8 @@ impl Store {
     pub fn templates_using(&self, sha256: &str) -> Result<Vec<i64>, StoreError> {
         let mut stmt = self.conn.prepare(
             "SELECT id FROM category WHERE image_id = ?1 OR sound_id = ?1 OR icon_id = ?1 \
-             UNION ALL SELECT id FROM reminder WHERE image_id = ?1 OR sound_id = ?1 ORDER BY id",
+             UNION ALL SELECT id FROM reminder WHERE image_id = ?1 OR icon_id = ?1 \
+             OR sound_id = ?1 ORDER BY id",
         )?;
         let rows = stmt.query_map(params![sha256], |row| row.get(0))?;
         Ok(rows.collect::<Result<_, _>>()?)
