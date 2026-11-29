@@ -332,9 +332,10 @@ Audio, dengan dua bunyi yang boleh dimainkan, dinamakan semula atau dibuang:
 [settings-libraries-audio.png](docs/screenshots/settings-libraries-audio.png).
 
 Tetapan ▸ Peringatan: peringatan yang terlepas di atas; peringatan anda sebagai
-lajur tajuk di sebelah kiri dan borang serta sejarah peringatan yang dipilih di
-sebelah kanan (Peringatan Baharu mengosongkan borang yang sama); serta tempoh dan
-had Tunda dan tempoh susulan di bawahnya:
+lajur kad di sebelah kiri, setiap satu dengan masa seterusnya di bawah tajuk, dan
+borang serta sejarah peringatan yang dipilih di sebelah kanan (Peringatan Baharu
+mengosongkan borang yang sama); serta tempoh dan had Tunda dan tempoh susulan di
+bawahnya:
 
 ![Tetapan ▸ Peringatan dengan dua peringatan, satu terbuka dalam borang di sebelah kanan](docs/screenshots/settings-reminders.png)
 

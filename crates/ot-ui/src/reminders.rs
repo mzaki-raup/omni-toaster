@@ -217,12 +217,22 @@ pub enum ListAction {
     Select(i64),
 }
 
-/// How tall the list may grow before it scrolls, in rows, when it sits above
+/// How tall the list may grow before it scrolls, in cards, when it sits above
 /// the form in a narrow window.
-const LIST_ROWS: usize = 6;
+const LIST_ROWS: usize = 5;
 
 /// And when it has a column of its own, beside the form.
-const COLUMN_LIST_ROWS: usize = 14;
+const COLUMN_LIST_ROWS: usize = 12;
+
+/// A card's inner margin, top and bottom, in points.
+const CARD_PAD: f32 = 7.0;
+/// Its corner radius, so a card reads as a card and not as a flat row.
+const CARD_ROUNDING: u8 = 8;
+/// The gap between one card and the next, so the list reads as separate cards
+/// and not as a stack of rows.
+const CARD_GAP: f32 = 10.0;
+/// The smaller gap between a card's title and its detail line.
+const CARD_TEXT_GAP: f32 = 2.0;
 
 /// A pane at least this wide puts the list and the form side by side; narrower,
 /// the list sits above the form, which keeps both usable at the narrowest window
@@ -280,34 +290,71 @@ pub fn reminder_list(
         );
         return action;
     }
-    let row_height =
-        2.0 * ui.text_style_height(&egui::TextStyle::Body) + ui.spacing().item_spacing.y * 2.0;
-    egui::ScrollArea::vertical()
-        .id_salt("reminder-list")
-        .max_height(row_height * max_rows as f32)
-        .auto_shrink([false, true])
-        .show_rows(ui, row_height, rows.len(), |ui, range| {
-            for row in &rows[range] {
-                let response = ui
-                    .push_id(row.id, |ui| {
-                        ui.add(
-                            egui::Button::selectable(
-                                selected == Some(row.id),
-                                egui::RichText::new(&row.title),
-                            )
-                            .truncate(),
-                        )
-                    })
-                    .inner;
-                if response.clicked() {
-                    action = Some(ListAction::Select(row.id));
+    // Each reminder is a card, two lines of text in a raised rounded box, which
+    // the owner chose over plain rows (FEAT-0085). Its height is fixed, so the
+    // scroll area can lay out only the cards in view, as before.
+    let line = ui.text_style_height(&egui::TextStyle::Body);
+    let row_height = 2.0 * line + CARD_TEXT_GAP + 2.0 * CARD_PAD;
+    // The scroll area adds its item spacing between rows, so setting it here is the
+    // gap between the cards; the card's own two lines get the smaller gap back.
+    ui.scope(|ui| {
+        ui.spacing_mut().item_spacing.y = CARD_GAP;
+        egui::ScrollArea::vertical()
+            .id_salt("reminder-list")
+            .max_height((row_height + CARD_GAP) * max_rows as f32)
+            .auto_shrink([false, true])
+            .show_rows(ui, row_height, rows.len(), |ui, range| {
+                for row in &rows[range] {
+                    let chosen = selected == Some(row.id);
+                    ui.push_id(row.id, |ui| {
+                        let fill = if chosen {
+                            ui.visuals().selection.bg_fill
+                        } else {
+                            tokens.surface_raised
+                        };
+                        let frame = egui::Frame::new()
+                            .fill(fill)
+                            .stroke(egui::Stroke::new(1.0_f32, tokens.border))
+                            .corner_radius(egui::CornerRadius::same(CARD_ROUNDING))
+                            .inner_margin(egui::Margin::symmetric(10, CARD_PAD as i8));
+                        let card = frame.show(ui, |ui| {
+                            // The card fills the column: a short title does not make a
+                            // narrow card beside a long one, and the two lines truncate
+                            // rather than wrap, so every card is the same height.
+                            ui.spacing_mut().item_spacing.y = CARD_TEXT_GAP;
+                            ui.set_width(ui.available_width());
+                            ui.add(
+                                egui::Label::new(egui::RichText::new(&row.title).strong())
+                                    .truncate(),
+                            );
+                            ui.add(
+                                egui::Label::new(
+                                    egui::RichText::new(&row.detail).color(tokens.text_dim),
+                                )
+                                .truncate(),
+                            );
+                        });
+                        let response = ui.interact(
+                            card.response.rect,
+                            ui.id().with("card"),
+                            egui::Sense::click(),
+                        );
+                        if response.hovered() {
+                            ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+                            ui.painter().rect_stroke(
+                                card.response.rect.shrink(0.5),
+                                egui::CornerRadius::same(CARD_ROUNDING),
+                                egui::Stroke::new(1.0_f32, tokens.accent),
+                                egui::StrokeKind::Inside,
+                            );
+                        }
+                        if response.clicked() {
+                            action = Some(ListAction::Select(row.id));
+                        }
+                    });
                 }
-                ui.add(
-                    egui::Label::new(egui::RichText::new(&row.detail).color(tokens.text_dim))
-                        .truncate(),
-                );
-            }
-        });
+            });
+    });
     action
 }
 

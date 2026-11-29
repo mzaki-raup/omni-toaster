@@ -77,11 +77,14 @@ fn overflowing(width: f32, scale: f32) -> Vec<String> {
             "error-reminder-time-passed",
         ),
     ];
-    let long = "Mesyuarat jawatankuasa penganjur majlis sambutan hari keluarga syarikat di dewan serbaguna";
+    // Long titles in both languages: a card's title truncates rather than wrapping,
+    // whatever its language (FEAT-0085).
+    let long_ms = "Mesyuarat jawatankuasa penganjur majlis sambutan hari keluarga syarikat di dewan serbaguna";
+    let long_en = "Chair meeting of the organising committee for the company family day in the multipurpose hall";
     let rows: Vec<ot_ui::reminders::ListRow> = (0..50)
         .map(|id| ot_ui::reminders::ListRow {
             id,
-            title: long.to_owned(),
+            title: if id % 2 == 0 { long_ms } else { long_en }.to_owned(),
             detail: ot_i18n::text_with(
                 "settings-reminder-row-snoozed",
                 &[
