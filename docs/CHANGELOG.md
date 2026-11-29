@@ -7,9 +7,17 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 ## Unreleased
 
+- (nothing yet)
+
+## 0.33.0 — 2026-11-29
+
 ### Added
 
-- **Crash recovery**: OmniToaster now runs as a small supervisor plus the app it watches. A crash is recorded as a report (version, OS, exit status, last 200 log lines, data folder redacted) and the app comes back after 1, 2, 4, 8 or 16 seconds; five crashes in ten minutes stop it with a message naming the report folder instead of thrashing (Phase 8, FEAT-0094).
+- Watchdog the worker, restart it, and keep its crash reports (d6fd2cd8)
+
+### Fixed
+
+- Compare the supervisor test's data folder case-insensitively (e740e168)
 
 ## 0.32.1 — 2026-11-29
 
