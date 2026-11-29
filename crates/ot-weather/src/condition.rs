@@ -2,18 +2,26 @@
 //! (FEAT-0066, `docs/specs/weather.md` §4 and §5).
 //!
 //! The service sends only numbers, so every word the user sees is ours and both
-//! languages are covered by the `weather-` keys. The classes are the six a WMO
-//! code names, plus [`Condition::Hazy`] — a seventh the air-quality reading
-//! gives (FEAT-0074, ADR-025) — plus [`Condition::Unknown`] for a code this app
-//! has not met: it gets a generic key, and a log line so an added code is found
-//! rather than shown as an empty toast.
+//! languages are covered by the `weather-` keys. The classes are the nine a WMO
+//! code names — with drizzle and downpour told apart from ordinary rain
+//! (FEAT-0092, ADR-026) — plus [`Condition::Windy`], given by the wind reading,
+//! plus [`Condition::Hazy`], given by the air-quality reading (FEAT-0074,
+//! ADR-025), plus [`Condition::Unknown`] for a code this app has not met: it gets
+//! a generic key, and a log line so an added code is found rather than shown as an
+//! empty toast.
 
 /// The weather as the app tells it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Condition {
     Clear,
     Cloudy,
+    /// A clear or cloudy sky with the wind at or over [`WINDY_KMH`] (FEAT-0092).
+    Windy,
+    /// Light rain: WMO drizzle, freezing drizzle included (FEAT-0092).
+    Drizzle,
     Rain,
+    /// Heavy rain or a violent shower (FEAT-0092).
+    Downpour,
     Storm,
     Snow,
     Fog,
@@ -25,11 +33,14 @@ pub enum Condition {
 }
 
 impl Condition {
-    /// The seven real classes, in the order the settings list them.
-    pub const ALL: [Condition; 7] = [
+    /// The real classes, in the order the settings list them.
+    pub const ALL: [Condition; 10] = [
         Condition::Clear,
         Condition::Cloudy,
+        Condition::Windy,
+        Condition::Drizzle,
         Condition::Rain,
+        Condition::Downpour,
         Condition::Storm,
         Condition::Snow,
         Condition::Fog,
@@ -42,7 +53,10 @@ impl Condition {
         Some(match self {
             Condition::Clear => "clear",
             Condition::Cloudy => "cloudy",
+            Condition::Windy => "windy",
+            Condition::Drizzle => "drizzle",
             Condition::Rain => "rain",
+            Condition::Downpour => "downpour",
             Condition::Storm => "storm",
             Condition::Snow => "snow",
             Condition::Fog => "fog",
@@ -64,7 +78,10 @@ impl Condition {
         match self {
             Condition::Clear => "weather-clear",
             Condition::Cloudy => "weather-cloudy",
+            Condition::Windy => "weather-windy",
+            Condition::Drizzle => "weather-drizzle",
             Condition::Rain => "weather-rain",
+            Condition::Downpour => "weather-downpour",
             Condition::Storm => "weather-storm",
             Condition::Snow => "weather-snow",
             Condition::Fog => "weather-fog",
@@ -88,16 +105,39 @@ pub fn with_air(weather: Condition, pm2_5: Option<f64>) -> Condition {
     }
 }
 
+/// The wind at which a clear or cloudy sky is [`Condition::Windy`], in km/h: 30,
+/// just under Beaufort 5 (a fresh breeze), which is when a person first calls the
+/// day windy (ADR-026).
+pub const WINDY_KMH: f64 = 30.0;
+
+/// The class a reading gives when the code alone cannot: a clear or cloudy sky
+/// with the wind at or over [`WINDY_KMH`] is [`Condition::Windy`]; rain, snow,
+/// storms and fog keep their class whatever the wind (FEAT-0092).
+pub fn with_wind(weather: Condition, wind_kmh: Option<f64>) -> Condition {
+    if matches!(weather, Condition::Clear | Condition::Cloudy)
+        && wind_kmh.is_some_and(|wind| wind >= WINDY_KMH)
+    {
+        Condition::Windy
+    } else {
+        weather
+    }
+}
+
 /// The class of a WMO weather code: the 29 Open-Meteo documents
 /// (ADR-023), grouped by what a person would say. Mainly clear is clear, partly
-/// cloudy and overcast are cloudy, drizzle and freezing rain are rain, snow grains
-/// are snow, and every thunderstorm, with or without hail, is a storm.
+/// cloudy and overcast are cloudy; WMO drizzle and freezing drizzle are
+/// [`Condition::Drizzle`]; the heavy rain codes and the violent shower are
+/// [`Condition::Downpour`]; the rest of the rain and showers are [`Condition::Rain`];
+/// snow grains are snow, and every thunderstorm, with or without hail, is a storm
+/// (ADR-026).
 pub fn classify(code: u8) -> Condition {
     match code {
         0 | 1 => Condition::Clear,
         2 | 3 => Condition::Cloudy,
         45 | 48 => Condition::Fog,
-        51 | 53 | 55 | 56 | 57 | 61 | 63 | 65 | 66 | 67 | 80..=82 => Condition::Rain,
+        51 | 53 | 55 | 56 | 57 => Condition::Drizzle,
+        61 | 63 | 66 | 80 | 81 => Condition::Rain,
+        65 | 67 | 82 => Condition::Downpour,
         71 | 73 | 75 | 77 | 85 | 86 => Condition::Snow,
         95 | 96 | 97 | 99 => Condition::Storm,
         other => {
@@ -122,23 +162,23 @@ mod tests {
         (3, Condition::Cloudy),
         (45, Condition::Fog),
         (48, Condition::Fog),
-        (51, Condition::Rain),
-        (53, Condition::Rain),
-        (55, Condition::Rain),
-        (56, Condition::Rain),
-        (57, Condition::Rain),
+        (51, Condition::Drizzle),
+        (53, Condition::Drizzle),
+        (55, Condition::Drizzle),
+        (56, Condition::Drizzle),
+        (57, Condition::Drizzle),
         (61, Condition::Rain),
         (63, Condition::Rain),
-        (65, Condition::Rain),
+        (65, Condition::Downpour),
         (66, Condition::Rain),
-        (67, Condition::Rain),
+        (67, Condition::Downpour),
         (71, Condition::Snow),
         (73, Condition::Snow),
         (75, Condition::Snow),
         (77, Condition::Snow),
         (80, Condition::Rain),
         (81, Condition::Rain),
-        (82, Condition::Rain),
+        (82, Condition::Downpour),
         (85, Condition::Snow),
         (86, Condition::Snow),
         (95, Condition::Storm),
@@ -151,6 +191,40 @@ mod tests {
     fn every_documented_code_maps_to_its_class_and_none_is_unknown() {
         for (code, expected) in DOCUMENTED {
             assert_eq!(classify(code), expected, "code {code}");
+        }
+    }
+
+    #[test]
+    fn drizzle_downpour_and_wind_are_told_apart_and_wind_only_touches_a_quiet_sky() {
+        // FEAT-0092: the rain class is split, and wind lifts a clear or cloudy sky
+        // to Windy — never rain, snow, a storm or fog.
+        assert_eq!(classify(51), Condition::Drizzle);
+        assert_eq!(classify(65), Condition::Downpour);
+        assert_eq!(classify(82), Condition::Downpour);
+        assert_eq!(classify(61), Condition::Rain);
+        assert_eq!(
+            with_wind(Condition::Clear, Some(WINDY_KMH)),
+            Condition::Windy
+        );
+        assert_eq!(with_wind(Condition::Cloudy, Some(40.0)), Condition::Windy);
+        assert_eq!(
+            with_wind(Condition::Clear, Some(WINDY_KMH - 0.1)),
+            Condition::Clear
+        );
+        assert_eq!(with_wind(Condition::Clear, None), Condition::Clear);
+        for quiet in [
+            Condition::Drizzle,
+            Condition::Rain,
+            Condition::Downpour,
+            Condition::Storm,
+            Condition::Snow,
+            Condition::Fog,
+        ] {
+            assert_eq!(
+                with_wind(quiet, Some(80.0)),
+                quiet,
+                "{quiet:?} keeps its class"
+            );
         }
     }
 

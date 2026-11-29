@@ -24,7 +24,7 @@ use jiff::{SignedDuration, Timestamp};
 use ot_core::{DataRoot, Settings};
 use ot_store::Store;
 use ot_store::weather::DEFAULT_TTL;
-use ot_weather::condition::{Condition, classify, with_air};
+use ot_weather::condition::{Condition, classify, with_air, with_wind};
 use ot_weather::detect::{Change, Detector, Direction, Threshold};
 use ot_weather::fetch::{self, Cancel, FetchError};
 use ot_weather::observation::{Observation, parse};
@@ -283,7 +283,10 @@ impl Engine {
         let mut snapshot = cached.as_ref().and_then(|cache| {
             let observation = parse(cache.payload_json.as_bytes()).ok()?;
             Some(Snapshot {
-                condition: with_air(classify(observation.code), cache.pm2_5),
+                condition: with_air(
+                    with_wind(classify(observation.code), cache.wind_kmh),
+                    cache.pm2_5,
+                ),
                 temperature_c: observation.temperature_c,
                 fetched_at: cache.fetched_at,
                 stale: cache.is_stale(now, ttl),
@@ -318,7 +321,14 @@ impl Engine {
                     };
                     observation.pm2_5 = pm2_5;
                     if self.simulated.is_none() {
-                        match store.write_weather(coordinates.0, coordinates.1, now, &body, pm2_5) {
+                        match store.write_weather(
+                            coordinates.0,
+                            coordinates.1,
+                            now,
+                            &body,
+                            pm2_5,
+                            observation.wind_kmh,
+                        ) {
                             Ok(true) => {}
                             Ok(false) => {
                                 // The user chose another place while this was being
@@ -337,7 +347,10 @@ impl Engine {
                     self.failures = 0;
                     self.retry_at = None;
                     snapshot = Some(Snapshot {
-                        condition: with_air(classify(observation.code), observation.pm2_5),
+                        condition: with_air(
+                            with_wind(classify(observation.code), observation.wind_kmh),
+                            observation.pm2_5,
+                        ),
                         temperature_c: observation.temperature_c,
                         fetched_at: now,
                         stale: false,
@@ -364,6 +377,7 @@ impl Engine {
                         code = observation.code,
                         temperature = observation.temperature_c,
                         pm2_5,
+                        wind_kmh = observation.wind_kmh,
                         changes = changes.len(),
                         "the weather was fetched"
                     );
@@ -430,14 +444,23 @@ impl Service {
     /// Start the service on `root`'s store. `simulate` is a developer's weather
     /// code: the service then reads a pretend sky that is clear once and then that
     /// code, every few seconds, whatever the settings say.
-    pub fn start(root: &Path, simulate: Option<u8>, simulate_pm: Option<f64>) -> Self {
+    pub fn start(
+        root: &Path,
+        simulate: Option<u8>,
+        simulate_pm: Option<f64>,
+        simulate_wind: Option<f64>,
+    ) -> Self {
         let (control, incoming) = channel();
         let (note_out, notes) = sync_channel(8);
         let cancel = Cancel::new();
         let engine = match simulate {
             Some(code) => Engine::simulating(
                 root,
-                Box::new(Simulation::new(code).with_pm(simulate_pm)),
+                Box::new(
+                    Simulation::new(code)
+                        .with_pm(simulate_pm)
+                        .with_wind(simulate_wind),
+                ),
                 cancel.clone(),
                 Duration::from_secs(5),
             ),
@@ -525,6 +548,9 @@ pub struct Simulation {
     /// The PM2.5 from the second look on, when a hazy sky is what is wanted
     /// (FEAT-0074); the first look is a clear baseline like the sky's.
     pm2_5: Option<f64>,
+    /// The wind from the second look on, when a windy day is what is wanted
+    /// (FEAT-0092).
+    wind_kmh: Option<f64>,
     looks: std::sync::atomic::AtomicU32,
 }
 
@@ -533,6 +559,7 @@ impl Simulation {
         Self {
             code,
             pm2_5: None,
+            wind_kmh: None,
             looks: std::sync::atomic::AtomicU32::new(0),
         }
     }
@@ -541,6 +568,13 @@ impl Simulation {
     /// watched without waiting for the real air to turn.
     pub fn with_pm(mut self, pm2_5: Option<f64>) -> Self {
         self.pm2_5 = pm2_5;
+        self
+    }
+
+    /// From the second look on, blow this hard, so a change to Windy is watched
+    /// without waiting for a windy day (FEAT-0092).
+    pub fn with_wind(mut self, wind_kmh: Option<f64>) -> Self {
+        self.wind_kmh = wind_kmh;
         self
     }
 }
@@ -554,6 +588,7 @@ impl Fetch for Simulation {
             code: if look == 0 { 0 } else { self.code },
             hourly: Vec::new(),
             pm2_5: if look == 0 { None } else { self.pm2_5 },
+            wind_kmh: if look == 0 { None } else { self.wind_kmh },
         };
         Ok((observation, String::new()))
     }
@@ -589,6 +624,7 @@ mod tests {
                 .map(|(before, degrees)| (minutes(T0, n - before), *degrees))
                 .collect(),
             pm2_5: None,
+            wind_kmh: None,
         }
     }
 
@@ -1182,5 +1218,36 @@ mod tests {
             Some(Condition::Hazy),
             "the pane says Hazy too"
         );
+    }
+
+    #[test]
+    fn a_simulated_wind_is_a_change_to_windy_on_the_third_look() {
+        // FEAT-0092: the wind reading is what makes a clear sky Windy.
+        let dir = tempfile::tempdir().expect("a scratch folder");
+        DataRoot::resolve(Some(dir.path())).expect("resolves");
+        drop(Store::open(dir.path()).expect("created"));
+        let mut engine = Engine::simulating(
+            dir.path(),
+            Box::new(Simulation::new(0).with_wind(Some(40.0))),
+            Cancel::new(),
+            Duration::from_secs(5),
+        );
+        let mut found = Vec::new();
+        let mut snapshots = Vec::new();
+        for look in 0..4 {
+            let now = at(T0) + SignedDuration::from_secs(5 * look);
+            let report = engine.run(now);
+            found.push(report.changes);
+            snapshots.push(report.snapshot.map(|snapshot| snapshot.condition));
+        }
+        assert!(found[0].is_empty() && found[1].is_empty() && found[3].is_empty());
+        assert_eq!(
+            found[2],
+            [Change::Condition {
+                from: Condition::Clear,
+                to: Condition::Windy
+            }]
+        );
+        assert_eq!(snapshots[2], Some(Condition::Windy));
     }
 }

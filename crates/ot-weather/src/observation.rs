@@ -33,6 +33,10 @@ pub struct Observation {
     /// reading (or the forecast's own reader, which never asks). It is the
     /// seventh condition's only source (FEAT-0074, ADR-025).
     pub pm2_5: Option<f64>,
+    /// The wind in km/h from the forecast's `wind_speed_10m`, or `None` when the
+    /// answer predates the asking for it. It is what makes a clear or cloudy sky
+    /// [`Condition::Windy`](crate::condition::Condition::Windy) (FEAT-0092).
+    pub wind_kmh: Option<f64>,
 }
 
 /// Why an answer could not be read.
@@ -117,6 +121,21 @@ pub fn parse(body: &[u8]) -> Result<Observation, ParseError> {
         .filter(|code| *code <= 99)
         .ok_or_else(|| ParseError::Shape("current weather_code is not a code".into()))?;
 
+    // The wind is optional: an answer captured before the app asked for it has
+    // none, and no wind is no information, never a calm day.
+    let wind_kmh = match current.get("wind_speed_10m") {
+        Some(Value::Null) | None => None,
+        Some(value) => {
+            let Some(wind) = value.as_f64() else {
+                return shape("current wind_speed_10m is not a number");
+            };
+            if !(0.0..=500.0).contains(&wind) {
+                return shape(format!("wind_speed_10m is {wind}, which is not wind"));
+            }
+            Some(wind)
+        }
+    };
+
     // The hours are optional: without them only the threshold is blind.
     let mut hourly = Vec::new();
     if let Some(block) = root.get("hourly") {
@@ -151,6 +170,7 @@ pub fn parse(body: &[u8]) -> Result<Observation, ParseError> {
         // The forecast says nothing about particles; the service asks the
         // air-quality one and fills this in (FEAT-0074).
         pm2_5: None,
+        wind_kmh,
     })
 }
 
@@ -164,6 +184,19 @@ mod tests {
             env!("CARGO_MANIFEST_DIR")
         );
         std::fs::read(&path).unwrap_or_else(|e| panic!("{path}: {e}"))
+    }
+
+    #[test]
+    fn the_wind_is_read_from_the_answer_and_an_older_answer_has_none() {
+        // FEAT-0092: Wellington's captured answer is 38.1 km/h; the November
+        // 2026 captures predate asking for wind and read None.
+        let windy =
+            include_str!("../tests/fixtures/open-meteo-wind-2026-11-29/Wellington-wind.json");
+        let observation = parse(windy.as_bytes()).expect("reads");
+        assert_eq!(observation.wind_kmh, Some(38.1));
+        let older =
+            include_str!("../tests/fixtures/open-meteo-2026-11-26/kuala-lumpur-past-3h-gmt.json");
+        assert_eq!(parse(older.as_bytes()).expect("reads").wind_kmh, None);
     }
 
     #[test]

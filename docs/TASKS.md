@@ -126,12 +126,31 @@ Refs: BUG-0003
 
 ```
 Version : v0.5.1
-Features : FEAT-0092
+Features : FEAT-0093
 Bugs : BUG-0020
 Change Request : CR-0010
 ```
 
 ---
+
+## v0.9.0 — In-Progress
+
+The owner's request of 2026-11-29: a notification for drizzle, downpour and windy
+weather too — three words the rain class and the sky alone had folded together.
+Branch `feat/weather-classes`.
+
+### FEAT-0092 · Drizzle, downpour and windy weather, each with its own notification
+- **State:** Completed · **Spec:** docs/specs/weather.md §4 · §5 · §12 · ADR-026
+- **Branch:** feat/weather-classes
+- **Source:** the owner, 2026-11-29, asking for a notification for these weathers also: Drizzle, downpour and windy
+- [x] Tell drizzle from rain from a downpour, and name windy weather, each as its own condition with its own notification — the rain class is split by the WMO code the answer already gives: **Drizzle** 51, 53, 55, 56, 57; **Rain** 61, 63, 66, 80, 81; **Downpour** 65, 67, 82. **Windy** has no code, so it is a clear or cloudy sky with `wind_speed_10m` at or over `WINDY_KMH` (30 km/h, just under Beaufort 5); rain, snow, storms and fog keep their class whatever the wind, and a hazy sky stays Hazy
+- [x] Give each one its key in both languages, its template row, its checkbox and its built-in picture — `weather-drizzle` (Hujan Renyai), `weather-downpour` (Hujan Lebat) and `weather-windy` (Berangin) in both catalogues; migration 015 seeds the three `category` rows and adds `weather_cache.wind_kmh`, so Windy survives offline like Hazy; the pane, `WEATHER_CLASSES` and `Condition::ALL` list ten, and the drizzle, downpour and windy pictures already shipped
+- [x] Verify the wind reading and record the thresholds, as FEAT-0065 did — captured 2026-11-29 in `crates/ot-weather/tests/fixtures/open-meteo-wind-2026-11-29/`: Kuala Lumpur 1.4 km/h (overcast), Kuching 0.8 under code 51, Chicago 7.9 (overcast) and Wellington **38.1 under a clear code 0** — the clear windy sky Windy names; **ADR-026** records the split, the 30 km/h threshold and that wind comes in the same forecast request (no second request, unlike haze)
+- [x] Test: the split mapping for every documented code, wind at and either side of 30 km/h, wind never changing rain/snow/storm/fog and haze winning over windy, the captured answers reading 38.1 / 1.4 and the older answer reading none, the request asking for `wind_speed_10m`, a simulated drizzle/downpour/windy change told once on its second sighting with the pane snapshot agreeing, the three toasts' words and pictures in both languages, the ten-class settings order, and a v14 → v15 migration keeping a user's Hazy template and cached reading while adding the three rows and the column
+- [x] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test — all passed with no OmniToaster copy running: fmt and clippy clean, 720 tests, deny's four passes, and "6 checks, all ok"
+- [x] App: `--data-dir ./tmp-data` — simulate a drizzle, a downpour and a windy reading, each giving exactly one toast with its own word and picture, and see them listed in the Weather pane — scratch `--data-dir`, the debug build restarted with `--simulate-weather 51`, then `--simulate-weather 65`, then `--simulate-weather 0 --simulate-wind 40`: each logged exactly one `a weather change became a toast` — Clear→Drizzle, Drizzle→Downpour, Downpour→Windy (the last class persists in the store between runs, as designed) — and each capture showed its own word and picture: `Drizzle / The weather changed from Clear to Drizzle.` over the drizzle picture, `Downpour / … from Drizzle to Downpour.` over the downpour one and `Windy / … from Downpour to Windy.` over the windy one. The Weather pane's Tell Me When It Becomes listed all ten classes with Windy, Drizzle and Downpour ticked. **Not made:** a real windy day in the app (the live answers are the fixtures; Wellington's 38.1 km/h is the one over the threshold), a real drizzle or downpour fetch (same), Malay toasts (the words are tested in both catalogues; the pane was English), and Light and System themes.
+- [x] Docs: spec · README · CHANGELOG · CHECKLIST · GOTCHAS — docs/specs/weather.md §4 (the class list), §5 (rain is three words, wind is not a sky), §8 (the column), §12 (the wind threshold) and What is implemented · **ADR-026** · docs/05 (migration 015) · both READMEs (the condition list) · CHANGELOG · CHECKLIST; GOTCHAS: nothing new
+- **Notes:** A deliberate change of behaviour: a drizzle day no longer says ‘Rain’. The old Rain picture stays the downpour one, which is what rain usually looks like in the app's photographs. The wind costs no extra request — it is a reading in the forecast answer already fetched — and the 30 km/h threshold is recorded as an open question in §12 for the owner to tune. An answer captured before the wind was asked for has none, and no wind is no information, never a calm day.
 
 ## v0.8.0 — Done 2026-11-29
 

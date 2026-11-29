@@ -7,7 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 ## Unreleased
 
-- (nothing yet)
+### Added
+
+- **Drizzle**, **downpour** and **windy** are conditions of their own: the rain class is split by the WMO code, and a clear or cloudy sky with the wind at or over 30 km/h is Windy, read from the wind the forecast already gives (FEAT-0092).
 
 ## 0.30.0 — 2026-11-29
 

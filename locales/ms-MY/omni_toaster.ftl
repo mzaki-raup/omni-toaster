@@ -943,6 +943,12 @@ error-import-audio-too-long = Klip itu berjalan lebih daripada sepuluh minit.
 weather-clear = Cerah
 # Nama keadaan cuaca: separa berawan atau mendung.
 weather-cloudy = Berawan
+# Angin pada atau melebihi 30 km/j di bawah langit cerah atau berawan (FEAT-0092).
+weather-windy = Berangin
+# Hujan paling ringan: gerimis WMO (FEAT-0092).
+weather-drizzle = Hujan Renyai
+# Hujan lebat atau hujan lebat sekali (FEAT-0092).
+weather-downpour = Hujan Lebat
 # Nama keadaan cuaca: renyai, hujan atau hujan lebat sekejap-sekejap.
 weather-rain = Hujan
 # Nama keadaan cuaca: ribut petir.

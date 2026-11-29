@@ -3557,6 +3557,9 @@ pub struct DevOptions {
     /// A PM2.5 to simulate: from the second look on the air is this hazy, so a
     /// change to Hazy can be watched without waiting for the real air (FEAT-0074).
     pub simulate_pm25: Option<f64>,
+    /// A wind to simulate, in km/h: from the second look on a clear sky is Windy,
+    /// so the change can be watched without waiting for a windy day (FEAT-0092).
+    pub simulate_wind: Option<f64>,
 }
 
 /// The app's icon as the window takes it: the 256-pixel master of the set
@@ -3617,6 +3620,7 @@ pub fn run(
         &book_root,
         dev.simulate_weather,
         dev.simulate_pm25,
+        dev.simulate_wind,
     ));
     window.update_service = Some(crate::update_service::Service::start(&book_root));
     window.scheduler = Some(scheduler);

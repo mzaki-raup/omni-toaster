@@ -92,6 +92,10 @@ const KNOWN_FLAGS: &[&str] = &[
     // watched without waiting for the real air. Debug only.
     #[cfg(debug_assertions)]
     "--simulate-pm25",
+    // A wind to simulate from the second look on, in km/h, so a change to Windy
+    // can be watched without waiting for a windy day. Debug only.
+    #[cfg(debug_assertions)]
+    "--simulate-wind",
 ];
 
 fn main() -> ExitCode {
@@ -457,6 +461,13 @@ fn main() -> ExitCode {
         .and_then(|text| text.parse::<f64>().ok());
     #[cfg(not(debug_assertions))]
     let simulate_pm25 = None;
+    #[cfg(debug_assertions)]
+    let simulate_wind = value_of(&args, "--simulate-wind")
+        .ok()
+        .flatten()
+        .and_then(|text| text.parse::<f64>().ok());
+    #[cfg(not(debug_assertions))]
+    let simulate_wind = None;
 
     let dev = ot_ui::settings_window::DevOptions {
         test_toast,
@@ -466,6 +477,7 @@ fn main() -> ExitCode {
         alarm_cap_secs,
         simulate_weather,
         simulate_pm25,
+        simulate_wind,
     };
     if let Err(error) =
         ot_ui::settings_window::run(root, settings, dev, fires, scheduler.commands())

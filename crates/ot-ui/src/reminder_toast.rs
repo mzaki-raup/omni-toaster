@@ -309,7 +309,10 @@ pub fn weather_image(condition: ot_weather::condition::Condition) -> Option<&'st
     Some(match condition {
         Condition::Clear => "@builtin/sunny",
         Condition::Cloudy => "@builtin/cloudy",
+        Condition::Windy => "@builtin/windy",
+        Condition::Drizzle => "@builtin/drizzle",
         Condition::Rain => "@builtin/downpour",
+        Condition::Downpour => "@builtin/downpour",
         Condition::Storm => "@builtin/thunderstorm",
         Condition::Fog => "@builtin/fog",
         Condition::Hazy => "@builtin/hazy",
@@ -959,6 +962,43 @@ mod tests {
         in_language(Language::Malay);
         let spec = weather_spec(&prefs, &haze, None, None, None);
         assert_eq!(spec.content.title, "Jerebu");
+        in_language(Language::English);
+    }
+
+    #[test]
+    fn drizzle_downpour_and_windy_make_toasts_with_their_own_words_and_pictures() {
+        // FEAT-0092: the split rain classes and windy each have a key and a picture.
+        use ot_weather::condition::Condition;
+        use ot_weather::detect::Change;
+        let _guard = LANGUAGE.lock().unwrap_or_else(|p| p.into_inner());
+        let prefs = ot_toast::Prefs::default();
+        for (class, english, malay, picture) in [
+            (
+                Condition::Drizzle,
+                "Drizzle",
+                "Hujan Renyai",
+                "@builtin/drizzle",
+            ),
+            (
+                Condition::Downpour,
+                "Downpour",
+                "Hujan Lebat",
+                "@builtin/downpour",
+            ),
+            (Condition::Windy, "Windy", "Berangin", "@builtin/windy"),
+        ] {
+            let change = Change::Condition {
+                from: Condition::Clear,
+                to: class,
+            };
+            in_language(Language::English);
+            let spec = weather_spec(&prefs, &change, None, None, None);
+            assert_eq!(spec.content.title, english);
+            assert_eq!(spec.content.image.as_deref(), Some(picture));
+            in_language(Language::Malay);
+            let spec = weather_spec(&prefs, &change, None, None, None);
+            assert_eq!(spec.content.title, malay);
+        }
         in_language(Language::English);
     }
 

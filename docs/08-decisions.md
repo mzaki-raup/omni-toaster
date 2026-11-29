@@ -999,3 +999,43 @@ air reading so a change to Hazy can be watched.
   want it tunable, and it is recorded in §12 of the spec as an open question.
 - A code that is fog is never reported as Hazy, however high the particles; the two
   readings are kept apart, and a foggy morning is still fog.
+
+## ADR-026 · Rain is three words, and wind is a condition of its own
+
+**Status:** Accepted 2026-11-29 · **Phase:** 6 · **Builds on:** ADR-023, ADR-025
+
+**Context.** The owner asked for notifications "for these weathers also: Drizzle,
+downpour and windy". Open-Meteo's 29 codes already tell drizzle from rain from
+showers — 51/53/55 are drizzle, 56/57 freezing drizzle, 61/63 rain, 65 heavy rain,
+80/81 showers, 82 a violent shower — but the app had folded all of them into one
+"Rain", so a light drizzle and a downpour said the same word. "Windy" is not a sky
+at all and has no code; the forecast does give `wind_speed_10m`. Captured on
+2026-11-29 in `crates/ot-weather/tests/fixtures/open-meteo-wind-2026-11-29/`:
+Kuala Lumpur 1.4 km/h (overcast), Kuching 0.8 under code 51 (the drizzle the new
+word names), Chicago 7.9 (overcast) and **Wellington 38.1 under a clear code 0** —
+a clear but windy sky, which is what Windy names.
+
+**Decision.** The rain class is split by what the code already says: **Drizzle**
+for WMO drizzle and freezing drizzle (51, 53, 55, 56, 57), **Rain** for 61, 63, 66
+and the ordinary showers 80, 81, **Downpour** for the heavy codes 65, 67 and the
+violent shower 82. **Windy** is a clear or cloudy sky with the wind at or over
+**30 km/h**, just under Beaufort 5 (a fresh breeze), which is when a person first
+calls the day windy: rain, snow, storms and fog keep their own class whatever the
+wind, and a hazy sky stays Hazy. The wind comes in the **same forecast request** the
+app already makes (`wind_speed_10m`, km/h by default), so no second request is
+needed — unlike haze's air-quality one — and it is cached beside the forecast
+(`weather_cache.wind_kmh`, migration 015) so the pane can say Windy offline.
+`--simulate-wind <km/h>` (debug only) makes a fake wind for watching the change.
+
+**Consequences.**
+
+- Ten conditions, ten checkboxes, three new template rows (migration 015) and three
+  new keys — Drizzle (Hujan Renyai), Downpour (Hujan Lebat), Windy (Berangin) — with
+  the built-in drizzle, downpour and windy pictures, which already shipped.
+- A drizzle day no longer says "Rain": a deliberate change of behaviour for the sake
+  of a word that means something. The old Rain picture stays the downpour one,
+  which is what rain usually looks like in the app's photographs.
+- The 30 km/h threshold is a convention; it is recorded as an open question in §12.
+- The wind is a reading from the same answer, so a calm and a windy day cost the same
+  request; an answer captured before the wind was asked for has no wind, and no wind
+  is no information — never a calm day.
