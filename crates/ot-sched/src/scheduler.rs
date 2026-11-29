@@ -2070,6 +2070,58 @@ mod tests {
     }
 
     #[test]
+    fn imsak_and_dhuha_fire_like_the_other_prayers_and_their_misses_are_listed() {
+        // FEAT-0087: both are optional prayers, fired like the others and with
+        // the same catch-up window.
+        let mut core = with_prayers(&["imsak", "dhuha"], "2026-11-19T00:00Z", TimeZone::UTC);
+        let (out, fires) = fire_channel();
+        core.apply(
+            Command::PrayerTimes(vec![
+                ("imsak".into(), instant("2026-11-19T05:39:00Z")),
+                ("dhuha".into(), instant("2026-11-19T07:23:00Z")),
+            ]),
+            instant("2026-11-19T00:00Z"),
+        );
+        core.tick(instant("2026-11-19T05:38:59Z"), &out)
+            .expect("connected");
+        assert!(names(&fires).is_empty(), "nothing early");
+        core.tick(instant("2026-11-19T05:39:00Z"), &out)
+            .expect("connected");
+        assert_eq!(
+            names(&fires),
+            [("imsak".to_owned(), instant("2026-11-19T05:39:00Z"))]
+        );
+        core.tick(instant("2026-11-19T07:23:00Z"), &out)
+            .expect("connected");
+        assert_eq!(
+            names(&fires),
+            [("dhuha".to_owned(), instant("2026-11-19T07:23:00Z"))]
+        );
+
+        // A Dhuha that came due while the PC was off is listed inside the hour
+        // and dropped past it, as every prayer's is.
+        for (now, listed) in [
+            ("2026-11-19T07:53:00Z", true),
+            ("2026-11-19T08:23:00.001Z", false),
+        ] {
+            let store = Store::open_in_memory().expect("opens");
+            store.sync_prayer_reminders(&["dhuha"]).expect("synced");
+            let id = store.reminders().expect("reads")[0].id;
+            store
+                .set_next_fire_at(id, Some(instant("2026-11-19T07:23:00Z")))
+                .expect("stored");
+            let (out, fires) = fire_channel();
+            let mut core = Core::new(store, instant(now), TimeZone::UTC);
+            core.tick(instant(now), &out).expect("connected");
+            let fired = fires.try_iter().collect::<Vec<_>>();
+            assert_eq!(fired.len(), usize::from(listed), "{now}");
+            if let Some(fired) = fired.first() {
+                assert!(fired.missed, "listed, not a toast");
+            }
+        }
+    }
+
+    #[test]
     fn the_azan_window_is_configurable() {
         let store = Store::open_in_memory().expect("opens");
         store.sync_prayer_reminders(&["asr"]).expect("synced");

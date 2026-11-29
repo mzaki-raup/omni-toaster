@@ -85,10 +85,15 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         "012_reminder_icon.sql",
         include_str!("../migrations/012_reminder_icon.sql"),
     ),
+    (
+        13,
+        "013_imsak_dhuha_templates.sql",
+        include_str!("../migrations/013_imsak_dhuha_templates.sql"),
+    ),
 ];
 
 /// The schema version this build migrates to: the last migration's number.
-pub const SCHEMA_VERSION: i64 = 12;
+pub const SCHEMA_VERSION: i64 = 13;
 
 /// The database file, relative to the data root.
 const DB_RELATIVE_PATH: &str = "data/omnitoaster.db";
@@ -267,7 +272,7 @@ mod tests {
     #[test]
     fn a_fresh_database_migrates_to_the_latest_version() {
         let store = Store::open_in_memory().expect("opens");
-        assert_eq!(store.schema_version().expect("version"), 12);
+        assert_eq!(store.schema_version().expect("version"), 13);
     }
 
     #[test]
@@ -309,13 +314,13 @@ mod tests {
         {
             let store = Store::open(dir.path()).expect("first open");
             store.set_setting("theme", "dark").expect("write");
-            assert_eq!(store.schema_version().expect("version"), 12);
+            assert_eq!(store.schema_version().expect("version"), 13);
         }
 
         // Re-opening must not re-run 001 — which would fail on the existing
         // tables — and must leave the data alone.
         let store = Store::open(dir.path()).expect("second open");
-        assert_eq!(store.schema_version().expect("version"), 12);
+        assert_eq!(store.schema_version().expect("version"), 13);
         assert_eq!(
             store.setting("theme").expect("read").as_deref(),
             Some("dark"),
@@ -344,7 +349,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 12);
+        assert_eq!(store.schema_version().expect("version"), 13);
         let label: String = store
             .connection()
             .query_row("SELECT label FROM asset WHERE sha256 = 'abc'", [], |row| {
@@ -381,7 +386,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 12);
+        assert_eq!(store.schema_version().expect("version"), 13);
         let conn = store.connection();
 
         let (title, key, lang): (String, Option<String>, Option<String>) = conn
@@ -437,7 +442,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 12);
+        assert_eq!(store.schema_version().expect("version"), 13);
         let conn = store.connection();
         let title: String = conn
             .query_row("SELECT title FROM reminder WHERE id = 1", [], |row| {
@@ -481,7 +486,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 12);
+        assert_eq!(store.schema_version().expect("version"), 13);
         let prayer = store.location().expect("reads").expect("the prayer place");
         let weather = store
             .weather_location()
@@ -528,7 +533,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 12);
+        assert_eq!(store.schema_version().expect("version"), 13);
         let fajr = store
             .template_for_prayer("fajr")
             .expect("reads")
@@ -565,7 +570,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 12);
+        assert_eq!(store.schema_version().expect("version"), 13);
         let reminder = store.reminder(5).expect("reads").expect("kept");
         assert_eq!(reminder.draft.title, "Bayar bil", "kept");
         assert_eq!(
@@ -607,7 +612,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 12);
+        assert_eq!(store.schema_version().expect("version"), 13);
         let reminder = store.reminder(5).expect("reads").expect("kept");
         assert_eq!(reminder.draft.title, "Bayar bil", "kept");
         assert_eq!(
@@ -629,6 +634,45 @@ mod tests {
             reminder.draft.icon, None,
             "and the type's icon until one is chosen"
         );
+    }
+
+    #[test]
+    fn a_version_12_database_gains_an_imsak_and_a_dhuha_template_and_keeps_its_own() {
+        // 013 on an existing database (FEAT-0087): the file as v0.28.0 left it, its
+        // Fajr template carrying the user's own title.
+        let dir = tempfile::tempdir().expect("temp dir");
+        std::fs::create_dir_all(dir.path().join("data")).expect("mkdir");
+        {
+            let conn =
+                Connection::open(dir.path().join(DB_RELATIVE_PATH)).expect("a version 12 file");
+            for migration in &MIGRATIONS[..12] {
+                conn.execute_batch(migration.2)
+                    .expect("an earlier migration");
+            }
+            conn.pragma_update(None, "user_version", 12i64)
+                .expect("version 12");
+            conn.execute(
+                "UPDATE category SET custom_title = 'Bangun Subuh' WHERE prayer_key = 'fajr'",
+                [],
+            )
+            .expect("a template of the user's");
+        }
+
+        let store = Store::open(dir.path()).expect("migrates");
+        assert_eq!(store.schema_version().expect("version"), 13);
+        let fajr = store
+            .template_for_prayer("fajr")
+            .expect("reads")
+            .expect("there");
+        assert_eq!(fajr.custom_title.as_deref(), Some("Bangun Subuh"), "kept");
+        for prayer in ["imsak", "dhuha"] {
+            let template = store
+                .template_for_prayer(prayer)
+                .expect("reads")
+                .unwrap_or_else(|| panic!("{prayer} has no template"));
+            assert_eq!(template.custom_title, None, "{prayer}: the built-in text");
+            assert_eq!(template.sound_mode, None, "{prayer}: the default sound");
+        }
     }
 
     #[test]
@@ -717,7 +761,7 @@ mod tests {
                 error,
                 StoreError::FromTheFuture {
                     found: 99,
-                    known: 12
+                    known: 13
                 }
             ),
             "got {error:?}"

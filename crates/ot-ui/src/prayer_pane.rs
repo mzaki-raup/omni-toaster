@@ -24,8 +24,8 @@ use crate::place_picker::{Picker, Search};
 use crate::prayer::{self, Controller, Plan, Reply, Warning};
 use crate::theme::Tokens;
 
-/// The prayers listed, in the order of the day. Imsak and Dhuha stay hidden
-/// until they can be switched on (spec §1).
+/// The prayers listed in the order of the day, always. Imsak and Dhuha join them
+/// when their notification is switched on ([`listed`]; spec §1).
 const LISTED: [(Prayer, &str); 6] = [
     (Prayer::Fajr, "prayer-name-fajr"),
     (Prayer::Syuruk, "prayer-name-syuruk"),
@@ -54,15 +54,39 @@ pub fn source_label(source: Source) -> String {
 /// Every prayer with a template, by the scheduler's key and its name's key, in
 /// the order of the day. Jumu'ah is one of them though it has no time of its
 /// own: it is Dhuhr's, on Fridays.
-const TEMPLATES: [(&str, &str); 7] = [
+const TEMPLATES: [(&str, &str); 9] = [
+    ("imsak", "prayer-name-imsak"),
     ("fajr", "prayer-name-fajr"),
     ("syuruk", "prayer-name-syuruk"),
+    ("dhuha", "prayer-name-dhuha"),
     ("dhuhr", "prayer-name-dhuhr"),
     ("jumuah", "prayer-name-jumuah"),
     ("asr", "prayer-name-asr"),
     ("maghrib", "prayer-name-maghrib"),
     ("isha", "prayer-name-isha"),
 ];
+
+/// The template the pane opens on: Fajr, the first prayer of the five that
+/// always have a notification.
+const DEFAULT_TEMPLATE: usize = 1;
+
+/// The prayers today's times list: the five daily ones and Syuruk always, Imsak
+/// and Dhuha only while their notification is switched on (spec §1).
+fn listed(settings: &PrayerSettings) -> Vec<(Prayer, &'static str)> {
+    [
+        (Prayer::Imsak, "prayer-name-imsak", settings.notify_imsak),
+        (Prayer::Fajr, "prayer-name-fajr", true),
+        (Prayer::Syuruk, "prayer-name-syuruk", true),
+        (Prayer::Dhuha, "prayer-name-dhuha", settings.notify_dhuha),
+        (Prayer::Dhuhr, "prayer-name-dhuhr", true),
+        (Prayer::Asr, "prayer-name-asr", true),
+        (Prayer::Maghrib, "prayer-name-maghrib", true),
+        (Prayer::Isha, "prayer-name-isha", true),
+    ]
+    .into_iter()
+    .filter_map(|(prayer, key, on)| on.then_some((prayer, key)))
+    .collect()
+}
 
 /// A prayer's name in both languages, from the scheduler's key.
 pub fn prayer_name(key: &str) -> String {
@@ -96,6 +120,9 @@ pub struct State {
     plan: Option<Plan>,
     day: Day,
     resolved: Option<Resolved>,
+    /// The prayers the time list shows, by prayer and name key, from the
+    /// notification switches most recently seen.
+    listed: Vec<(Prayer, &'static str)>,
     /// The day's rows, as formatted text: name, time.
     rows: Vec<(String, String)>,
     label: String,
@@ -234,6 +261,7 @@ impl State {
             plan: None,
             day: Day::NoPlace,
             resolved: None,
+            listed: listed(&PrayerSettings::default()),
             rows: Vec::new(),
             label: String::new(),
             editing: false,
@@ -244,7 +272,7 @@ impl State {
             zone_rows: Vec::new(),
             zone_rows_for: None,
             changed: false,
-            template_prayer: 0,
+            template_prayer: DEFAULT_TEMPLATE,
             edit: TemplateEdit::default(),
             template_loaded: None,
             template_saved: false,
@@ -485,7 +513,7 @@ impl State {
         };
         let tz = TimeZone::get(tz_name).unwrap_or(TimeZone::UTC);
         let prefs = ot_i18n::format::TimePrefs::current();
-        for (prayer, key) in LISTED {
+        for (prayer, key) in self.listed.iter().copied() {
             if let Some((_, at)) = resolved.times.iter().find(|(p, _)| *p == prayer) {
                 let local = at.to_zoned_datetime(tz.clone()).datetime();
                 self.rows.push((
@@ -625,6 +653,14 @@ pub fn show(
     let mut outcome = Outcome::default();
     let columns = layout::columns(ui);
     let consent = Consent::from(location_settings.ip_consent);
+    // Switching Imsak or Dhuha on or off changes which rows the day has, but not
+    // the times, so the rows are built again here rather than waiting for the day
+    // to resolve again (FEAT-0087).
+    let listed = listed(prayer_settings);
+    if state.listed != listed {
+        state.listed = listed;
+        state.rebuild_rows();
+    }
 
     location_block(
         ui,
@@ -995,6 +1031,18 @@ fn notification_block(
     outcome: &mut Outcome,
 ) {
     subheading(ui, "prayer-notify-heading");
+    // Imsak, before Fajr, and Dhuha, after Syuruk: both optional and off until
+    // switched on, each with the chime for its default sound (FEAT-0087).
+    let mut imsak = settings.notify_imsak;
+    if wrapped_checkbox(
+        ui,
+        columns.label,
+        &mut imsak,
+        &ot_i18n::text("prayer-notify-imsak"),
+    ) {
+        settings.notify_imsak = imsak;
+        outcome.settings_changed = true;
+    }
     let mut syuruk = settings.notify_syuruk;
     if wrapped_checkbox(
         ui,
@@ -1003,6 +1051,16 @@ fn notification_block(
         &ot_i18n::text("prayer-notify-syuruk"),
     ) {
         settings.notify_syuruk = syuruk;
+        outcome.settings_changed = true;
+    }
+    let mut dhuha = settings.notify_dhuha;
+    if wrapped_checkbox(
+        ui,
+        columns.label,
+        &mut dhuha,
+        &ot_i18n::text("prayer-notify-dhuha"),
+    ) {
+        settings.notify_dhuha = dhuha;
         outcome.settings_changed = true;
     }
     let mut jumuah = settings.notify_jumuah;
@@ -1277,7 +1335,7 @@ fn template_block(
         |ui| {
             egui::ComboBox::from_id_salt("prayer-template-prayer")
                 .width(columns.field)
-                .height(layout::field_height(ui) * 6.0)
+                .height(layout::field_height(ui) * 9.0)
                 .selected_text(ot_i18n::text(TEMPLATES[chosen].1))
                 .show_ui(ui, |ui| {
                     for (index, (_, key)) in TEMPLATES.iter().enumerate() {
@@ -1560,6 +1618,44 @@ fn today_block(ui: &mut egui::Ui, state: &State, tokens: Tokens) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn imsak_and_dhuha_are_listed_only_when_their_notification_is_on() {
+        // FEAT-0087: the day's list shows the five daily prayers and Syuruk
+        // always, and the two optional ones only while switched on.
+        let defaults = PrayerSettings::default();
+        assert_eq!(
+            listed(&defaults)
+                .iter()
+                .map(|(_, key)| *key)
+                .collect::<Vec<_>>(),
+            [
+                "prayer-name-fajr",
+                "prayer-name-syuruk",
+                "prayer-name-dhuhr",
+                "prayer-name-asr",
+                "prayer-name-maghrib",
+                "prayer-name-isha",
+            ]
+        );
+        let mut on = defaults.clone();
+        on.notify_imsak = true;
+        on.notify_dhuha = true;
+        assert_eq!(
+            listed(&on).iter().map(|(_, key)| *key).collect::<Vec<_>>(),
+            [
+                "prayer-name-imsak",
+                "prayer-name-fajr",
+                "prayer-name-syuruk",
+                "prayer-name-dhuha",
+                "prayer-name-dhuhr",
+                "prayer-name-asr",
+                "prayer-name-maghrib",
+                "prayer-name-isha",
+            ],
+            "in the order of the day"
+        );
+    }
 
     #[test]
     fn an_upload_is_chosen_in_the_dropdown_it_came_from_and_dropped_for_another_prayer() {

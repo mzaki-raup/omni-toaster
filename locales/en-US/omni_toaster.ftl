@@ -850,9 +850,13 @@ prayer-today-nothing = No prayer times are available. Set a location, or check y
 # Shown before there is a location to work from.
 prayer-today-none-yet = Choose a location to see today's times.
 # A prayer in the day's list: both names, so a reader of either can find it. Fajr is the dawn prayer.
+prayer-name-imsak = Imsak
+# The dawn prayer.
 prayer-name-fajr = Fajr (Subuh)
 # Sunrise, which ends the dawn prayer's time.
 prayer-name-syuruk = Sunrise (Syuruk)
+# The mid-morning prayer, some twenty-five minutes after sunrise.
+prayer-name-dhuha = Dhuha
 # The midday prayer.
 prayer-name-dhuhr = Dhuhr (Zohor)
 # The afternoon prayer.
@@ -867,10 +871,14 @@ prayer-name-isha = Isha (Isyak)
 prayer-notify-heading = Notifications
 # The checkbox that gives Syuruk (sunrise) its own notification. The five daily prayers always have one.
 prayer-notify-syuruk = Notify at Sunrise (Syuruk)
+# The checkbox that gives Imsak, the end of the pre-dawn meal, its own notification. Off until switched on; its default sound is the chime.
+prayer-notify-imsak = Notify for Imsak (End of the Pre-Dawn Meal)
+# The checkbox that gives Dhuha, the mid-morning prayer, its own notification. Off until switched on; its default sound is the chime.
+prayer-notify-dhuha = Notify for Dhuha (Mid-Morning Prayer)
 # The checkbox that gives Jumu'ah, the Friday prayer, a notification. On Fridays it takes the place of Dhuhr's, at the same time.
 prayer-notify-jumuah = Notify for Jumu'ah (Replaces Dhuhr on Fridays)
-# The hint under the Syuruk checkbox.
-prayer-notify-hint = The five daily prayers always have a notification.
+# The hint under the notification checkboxes.
+prayer-notify-hint = The five daily prayers always have a notification; Imsak and Dhuha stay off until switched on.
 # The label of the number field for how old a missed prayer may be and still be listed.
 prayer-azan-window-label = Missed Prayer Window (Minutes)
 # The hint under that field.

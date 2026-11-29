@@ -68,9 +68,11 @@ pub struct PrayerTemplateEdit {
 }
 
 /// The prayers a managed reminder can be for, by the key the scheduler is
-/// given their times under, in the order of the day.
-pub const PRAYERS: [&str; 7] = [
-    "fajr", "syuruk", "dhuhr", "jumuah", "asr", "maghrib", "isha",
+/// given their times under, in the order of the day. Imsak and Dhuha are only
+/// made when their notification is switched on (FEAT-0087); Jumu'ah has no time
+/// of its own but shares Friday's Dhuhr.
+pub const PRAYERS: [&str; 9] = [
+    "imsak", "fajr", "syuruk", "dhuha", "dhuhr", "jumuah", "asr", "maghrib", "isha",
 ];
 
 impl Trigger {
@@ -1493,7 +1495,7 @@ mod tests {
 
         // A key nobody knows is not made, and an empty set clears them all.
         store
-            .sync_prayer_reminders(&["imsak", "fajr"])
+            .sync_prayer_reminders(&["bogus", "fajr"])
             .expect("synced");
         assert_eq!(prayers(&store).len(), 1);
         store.sync_prayer_reminders(&[]).expect("synced");
@@ -1654,7 +1656,7 @@ mod tests {
                 "the built-in text and picture until the user writes some"
             );
         }
-        assert!(store.template_for_prayer("imsak").expect("reads").is_none());
+        assert!(store.template_for_prayer("bogus").expect("reads").is_none());
     }
 
     #[test]
@@ -1707,7 +1709,7 @@ mod tests {
         );
         assert!(
             !store
-                .set_prayer_template("imsak", &written)
+                .set_prayer_template("bogus", &written)
                 .expect("no such prayer")
         );
     }

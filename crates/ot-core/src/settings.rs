@@ -172,9 +172,16 @@ pub struct PrayerSettings {
     /// `shafii` or `hanafi`.
     pub asr: String,
     /// Whether Syuruk (sunrise) has a notification of its own. The five daily
-    /// prayers always do; Imsak and Dhuha stay hidden until they can be
-    /// switched on.
+    /// prayers always do.
     pub notify_syuruk: bool,
+    /// Whether Imsak, the end of the pre-dawn meal, has a notification of its
+    /// own; hidden until it is switched on (FEAT-0087). Its default sound is the
+    /// chime, not the Azan.
+    pub notify_imsak: bool,
+    /// Whether Dhuha, the mid-morning prayer, has a notification of its own;
+    /// hidden until it is switched on (FEAT-0087). Its default sound is the
+    /// chime, not the Azan.
+    pub notify_dhuha: bool,
     /// Whether Jumu'ah, the Friday prayer, has a notification. On Fridays it
     /// takes Dhuhr's place: one notification at Dhuhr's time, Jumu'ah's.
     pub notify_jumuah: bool,
@@ -211,6 +218,8 @@ impl Default for PrayerSettings {
             preset: None,
             asr: "shafii".to_string(),
             notify_syuruk: false,
+            notify_imsak: false,
+            notify_dhuha: false,
             notify_jumuah: false,
             azan_window_minutes: 60,
             pre_prayer: Vec::new(),
@@ -222,11 +231,19 @@ impl Default for PrayerSettings {
 
 impl PrayerSettings {
     /// The prayers that have a notification, by the key the scheduler knows
-    /// them by: the five daily prayers, and Syuruk if it is switched on.
+    /// them by, in the order of the day: the five daily prayers, and Syuruk,
+    /// Imsak and Dhuha when each is switched on.
     pub fn enabled_prayers(&self) -> Vec<&'static str> {
-        let mut keys = vec!["fajr"];
+        let mut keys = Vec::new();
+        if self.notify_imsak {
+            keys.push("imsak");
+        }
+        keys.push("fajr");
         if self.notify_syuruk {
             keys.push("syuruk");
+        }
+        if self.notify_dhuha {
+            keys.push("dhuha");
         }
         keys.push("dhuhr");
         if self.notify_jumuah {
@@ -598,6 +615,8 @@ mod tests {
             ("auto", None, None, "shafii")
         );
         assert!(!defaults.notify_syuruk);
+        assert!(!defaults.notify_imsak, "Imsak is off until asked for");
+        assert!(!defaults.notify_dhuha, "and so is Dhuha");
         assert_eq!(defaults.azan_window(), 60);
         assert_eq!(
             defaults.toast_duration(),
@@ -611,12 +630,15 @@ mod tests {
         let mut on = defaults.clone();
         on.notify_syuruk = true;
         on.notify_jumuah = true;
+        on.notify_imsak = true;
+        on.notify_dhuha = true;
         on.azan_window_minutes = 0;
         assert_eq!(
             on.enabled_prayers(),
             [
-                "fajr", "syuruk", "dhuhr", "jumuah", "asr", "maghrib", "isha"
-            ]
+                "imsak", "fajr", "syuruk", "dhuha", "dhuhr", "jumuah", "asr", "maghrib", "isha"
+            ],
+            "in the order of the day"
         );
         assert_eq!(on.azan_window(), 1, "a zero window is brought into range");
         assert_eq!(on.toast_duration(), None, "0 is still until dismissed");
@@ -636,14 +658,19 @@ mod tests {
         assert_eq!(on.toast_duration(), Some(8));
         assert_eq!(defaults.pre_prayer_lead(), 10);
         assert!(defaults.pre_prayer_keys().is_empty());
-        on.pre_prayer = vec!["isha".into(), "syuruk".into(), "bogus".into()];
+        on.pre_prayer = vec![
+            "isha".into(),
+            "syuruk".into(),
+            "dhuha".into(),
+            "bogus".into(),
+        ];
         on.pre_prayer_minutes = 0;
-        assert_eq!(on.pre_prayer_keys(), ["syuruk", "isha"]);
+        assert_eq!(on.pre_prayer_keys(), ["syuruk", "dhuha", "isha"]);
         assert_eq!(on.pre_prayer_lead(), 1, "a zero lead is brought into range");
         on.notify_syuruk = false;
         assert_eq!(
             on.pre_prayer_keys(),
-            ["isha"],
+            ["dhuha", "isha"],
             "Syuruk's is dormant while it is off"
         );
         on.notify_syuruk = true;
