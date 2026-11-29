@@ -264,7 +264,7 @@ A patch off `main` while FEAT-0072 is open, on `fix/window-icon`.
 - [x] Docs: CHANGELOG · TASKS; GOTCHAS: nothing new
 - **Notes:** The toast windows have no taskbar button and were not changed.
 
-## v0.7.2 — In-Progress
+## v0.7.2 — Done 2026-11-29
 
 A patch off `main` while v0.8.0's items wait, on `fix/bug-0019-update-chain-flake`.
 
@@ -279,7 +279,7 @@ A patch off `main` while v0.8.0's items wait, on `fix/bug-0019-update-chain-flak
 - [x] Gate: fmt · clippy -D warnings · `cargo test --workspace --locked -j 4` · deny check · --self-test — all passed, with the owner's installed copy closed so the single-instance tests could take their name: fmt and clippy clean, 688 tests, deny's four passes (two duplicate-crate warnings only), and "6 checks, all ok"
 - [x] App: not applicable — test code only
 - [x] Docs: CHANGELOG · GOTCHAS · TASKS
-- **Notes:** v0.23.0 waits on this: `main` has the prayer pickers merged and the release has published nothing. The failure was in the release job, not the check job, so a green check run on the branch is not the proof — the release run that follows the merge is.
+- **Notes:** v0.23.0 waited on this: `main` had the prayer pickers merged and the release had published nothing. The failure was in the release job, not the check job, so a green check run on the branch is not the proof — the release run that follows the merge is. **Verified by the release:** merging to `main` (`5557070`) ran release 118 green on 2026-11-29 at 08:37 local, publishing v0.23.0 (commit `a525130`) with all six assets on Forgejo; the GitHub mirror's Release workflow then published its own v0.23.0.
 
 ## v0.7.0 — Planned
 
