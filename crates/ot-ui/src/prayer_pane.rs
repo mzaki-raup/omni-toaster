@@ -1048,6 +1048,33 @@ fn notification_block(
     );
     ui.add_space(layout::ROW_GAP);
 
+    // How long a prayer's toast stays before dismissing itself (FEAT-0090). "Until
+    // Dismissed" is the persistent toast of before, and the default.
+    let choices = [0, 5, 10, 15, 20, 30, 45, 60];
+    let mut seconds = settings.toast_duration().unwrap_or(0);
+    layout::labelled_row(ui, columns, &ot_i18n::text("prayer-toast-duration"), |ui| {
+        egui::ComboBox::from_id_salt("prayer-toast-duration")
+            .width(columns.field)
+            .height(layout::field_height(ui) * 8.0)
+            .selected_text(duration_label(seconds))
+            .show_ui(ui, |ui| {
+                for choice in choices {
+                    ui.selectable_value(&mut seconds, choice, duration_label(choice));
+                }
+            });
+    });
+    if settings.toast_duration().unwrap_or(0) != seconds {
+        settings.toast_seconds = seconds;
+        outcome.settings_changed = true;
+    }
+    layout::field_hint(
+        ui,
+        columns,
+        &ot_i18n::text("prayer-toast-duration-hint"),
+        tokens.text_dim,
+    );
+    ui.add_space(layout::ROW_GAP);
+
     // A reminder ahead of each prayer that has a notification (spec §9).
     let mut lead = settings.pre_prayer_lead();
     layout::labelled_row(ui, columns, &ot_i18n::text("prayer-before-label"), |ui| {
@@ -1100,6 +1127,15 @@ pub(crate) fn parse_hex(text: &str) -> Option<egui::Color32> {
         channel(2)?,
         channel(4)?,
     ))
+}
+
+/// "Until Dismissed", or the toast duration in seconds (FEAT-0090).
+fn duration_label(seconds: u32) -> String {
+    if seconds == 0 {
+        ot_i18n::text("prayer-toast-until-dismissed")
+    } else {
+        ot_i18n::text_with_count("prayer-toast-seconds", seconds, &[])
+    }
 }
 
 pub(crate) fn hex(colour: egui::Color32) -> String {

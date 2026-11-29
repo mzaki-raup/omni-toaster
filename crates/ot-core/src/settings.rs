@@ -186,6 +186,10 @@ pub struct PrayerSettings {
     /// How far ahead that reminder comes, in minutes, within
     /// [`PRE_PRAYER_MINUTES`].
     pub pre_prayer_minutes: u32,
+    /// How long a prayer's toast stays before it dismisses itself, in seconds,
+    /// within [`PRAYER_TOAST_SECONDS`] (FEAT-0090). 0 is "until dismissed",
+    /// which is how every prayer's toast behaved before the setting.
+    pub toast_seconds: u32,
 }
 
 /// The catch-up window for a missed prayer, in minutes: one minute to a day.
@@ -193,6 +197,11 @@ pub const AZAN_WINDOW_MINUTES: std::ops::RangeInclusive<u32> = 1..=1440;
 
 /// How far ahead of a prayer its reminder may come, in minutes: one to two hours.
 pub const PRE_PRAYER_MINUTES: std::ops::RangeInclusive<u32> = 1..=120;
+
+/// How long a prayer's toast may be made to stay before it dismisses itself, in
+/// seconds: the model's own display range, so the choice is a real toast duration
+/// and never a value the renderer would clamp away (FEAT-0090).
+pub const PRAYER_TOAST_SECONDS: std::ops::RangeInclusive<u32> = 3..=60;
 
 impl Default for PrayerSettings {
     fn default() -> Self {
@@ -206,6 +215,7 @@ impl Default for PrayerSettings {
             azan_window_minutes: 60,
             pre_prayer: Vec::new(),
             pre_prayer_minutes: 10,
+            toast_seconds: 0,
         }
     }
 }
@@ -237,6 +247,15 @@ impl PrayerSettings {
     pub fn pre_prayer_lead(&self) -> u32 {
         self.pre_prayer_minutes
             .clamp(*PRE_PRAYER_MINUTES.start(), *PRE_PRAYER_MINUTES.end())
+    }
+
+    /// How long a prayer's toast is to stay, brought into range; `None` is
+    /// "until dismissed", the persistent toast of before (FEAT-0090).
+    pub fn toast_duration(&self) -> Option<u32> {
+        (self.toast_seconds != 0).then(|| {
+            self.toast_seconds
+                .clamp(*PRAYER_TOAST_SECONDS.start(), *PRAYER_TOAST_SECONDS.end())
+        })
     }
 
     /// The prayers that get a reminder ahead of them: those chosen that also
@@ -581,6 +600,11 @@ mod tests {
         assert!(!defaults.notify_syuruk);
         assert_eq!(defaults.azan_window(), 60);
         assert_eq!(
+            defaults.toast_duration(),
+            None,
+            "a prayer's toast stays until dismissed by default"
+        );
+        assert_eq!(
             defaults.enabled_prayers(),
             ["fajr", "dhuhr", "asr", "maghrib", "isha"]
         );
@@ -595,6 +619,21 @@ mod tests {
             ]
         );
         assert_eq!(on.azan_window(), 1, "a zero window is brought into range");
+        assert_eq!(on.toast_duration(), None, "0 is still until dismissed");
+        on.toast_seconds = 2;
+        assert_eq!(
+            on.toast_duration(),
+            Some(3),
+            "brought up to the model's minimum"
+        );
+        on.toast_seconds = 500;
+        assert_eq!(
+            on.toast_duration(),
+            Some(60),
+            "and down to the model's maximum"
+        );
+        on.toast_seconds = 8;
+        assert_eq!(on.toast_duration(), Some(8));
         assert_eq!(defaults.pre_prayer_lead(), 10);
         assert!(defaults.pre_prayer_keys().is_empty());
         on.pre_prayer = vec!["isha".into(), "syuruk".into(), "bogus".into()];
@@ -613,6 +652,7 @@ mod tests {
         settings.prayer.zone = Some("SGR01".to_string());
         settings.prayer.preset = Some("isna".to_string());
         settings.prayer.asr = "hanafi".to_string();
+        settings.prayer.toast_seconds = 8;
         settings.save(&root).expect("the save succeeds");
         assert_eq!(
             Settings::load(&root).expect("loads").prayer,

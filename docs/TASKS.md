@@ -239,16 +239,16 @@ FEAT-0089; the toast items and the Prayer items are independent of it. Branch
 - **Notes:** The last of the batch's three Libraries pickers: FEAT-0086 carries the same rows to the reminder editor. **Released:** v0.24.0 on 2026-11-29 - release run 122 on `c883e31` green with the six assets on Forgejo (`f5b677d`), and the GitHub mirror published its own v0.24.0 from the same commit.
 
 ### FEAT-0090 · How long a prayer toast stays before it dismisses itself
-- **State:** Pending · **Spec:** docs/specs/toast.md · docs/11-prayer-and-azan.md
-- **Branch:** batch/v0.8.0
+- **State:** Completed · **Spec:** docs/specs/toast.md · docs/11-prayer-and-azan.md
+- **Branch:** feat/prayer-toast-duration
 - **Source:** the owner's list of 2026-11-27
-- [ ] One setting in Settings ▸ Prayer for how long every prayer toast stays before it dismisses itself, within the enforced minimum and maximum, overriding the general duration for prayer toasts only; the current behaviour is the default
-- [ ] Hovering still pauses the countdown
-- [ ] Test: the setting reads, clamps and builds a prayer `ToastSpec` with that duration while a reminder toast keeps the general one
-- [ ] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test
-- [ ] App: `--data-dir ./tmp-data` — set a short duration; a prayer test toast goes away by itself, and an Azan with its sound still plays to its end
-- [ ] Docs: spec · README · CHANGELOG · CHECKLIST · GOTCHAS
-- **Notes:** The owner chose one duration for all prayer toasts, not one per prayer.
+- [x] One setting in Settings ▸ Prayer for how long every prayer toast stays before it dismisses itself, within the enforced minimum and maximum, overriding the general duration for prayer toasts only; the current behaviour is the default — **Prayer Toast Duration** in the Notifications block: Until Dismissed (the default, the persistent toast of before, capped at ten minutes) or 5 to 60 seconds; `PrayerSettings::toast_duration()` brings a hand-edited value into the model's 3–60 s range, and `ot_toast::spec::DURATION_SECS` clamps it again in the spec builder
+- [x] Hovering still pauses the countdown — the model's countdown is unchanged; a non-persistent toast's hover pause is the shared behaviour
+- [x] Test: the setting reads, clamps and builds a prayer `ToastSpec` with that duration while a reminder toast keeps the general one — `toast_duration()` for 0, 2, 8 and 500; `prayer_spec` persistent by default, timed with the chosen seconds, clamped at 3 and 60, Dismiss only; a reminder spec keeps the general 12 s; mutation-checked by forcing the timed prayer toast persistent, caught
+- [x] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test — all passed with the owner's installed copy closed so the single-instance tests could take their name: fmt and clippy clean, 699 tests, deny's four passes, and "6 checks, all ok"
+- [x] App: `--data-dir ./tmp-data` — set a short duration; a prayer test toast goes away by itself, and an Azan with its sound still plays to its end — scratch `--data-dir` with the debug build, English, Dark: Settings ▸ Prayer's Prayer Toast Duration taken from "Until Dismissed" to "5 seconds" (the file then reads `[prayer] toast_seconds = 5`); Preview Toast with the Fajr template's default Full Azan: the toast appeared (captured) and eight seconds later no toast window was left — it dismissed itself instead of staying to the ten-minute cap — and the log has `playing a clip clip=AzanSubuh` with no `the clip was stopped` after the toast closed, so the Azan kept playing. **Not made:** hearing the sound, pressing Dismiss on a self-dismissing toast (the stop is in the button path, tested by construction, not clicked), the default's ten-minute cap in the app, hover pause (the model's, unchanged and tested in `ot-toast`), Malay and Light/System themes
+- [x] Docs: spec · README · CHANGELOG · CHECKLIST · GOTCHAS — docs/specs/toast.md §6 · docs/11-prayer-and-azan.md §9 (the toast and the sound) · both READMEs · CHANGELOG · CHECKLIST; GOTCHAS: nothing new
+- **Notes:** The owner chose one duration for all prayer toasts, not one per prayer. **Interpretation of "the current behaviour is the default":** Until Dismissed keeps the persistent, ten-minute-capped toast of FEAT-0058; a chosen duration makes it an ordinary timed toast. A toast that dismisses itself leaves its Azan playing (the window tracks it separately from the toasts whose sound stops with them), and pressing Dismiss still stops the clip.
 
 ## v0.7.1 — In-Progress
 

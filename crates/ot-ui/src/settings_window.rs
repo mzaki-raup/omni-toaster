@@ -448,6 +448,9 @@ pub struct SettingsWindow {
     audio: ot_media::Player,
     /// The prayer toasts whose sound is playing, so it stops with the toast.
     sounding: std::collections::HashSet<ot_toast::ToastId>,
+    /// Prayer toasts that dismiss themselves while their clip keeps playing to its end
+    /// (FEAT-0090); a Dismiss still stops the sound.
+    sounding_untethered: std::collections::HashSet<ot_toast::ToastId>,
     /// The list's rows, built when a list arrives, never per frame.
     reminder_rows: Option<Vec<crate::reminders::ListRow>>,
     /// The reminder being edited, if any.
@@ -600,6 +603,7 @@ impl SettingsWindow {
             prayer_place: None,
             audio: ot_media::Player::start(),
             sounding: std::collections::HashSet::new(),
+            sounding_untethered: std::collections::HashSet::new(),
             reminder_rows: None,
             editor: None,
             reminder_history: Vec::new(),
@@ -1029,10 +1033,13 @@ impl SettingsWindow {
             // left until egui notices a frame without it.
             ctx.send_viewport_cmd_to(id.viewport_id(), egui::ViewportCommand::Close);
             ot_platform::toast_window::forget(&id.window_title());
-            // A prayer's sound stops with its toast, dismissed or timed out.
+            // A prayer's sound stops with its toast, dismissed or timed out - unless
+            // the toast was one that dismisses itself, whose Azan plays to its end
+            // (FEAT-0090).
             if self.sounding.remove(&id) {
                 self.audio.stop();
             }
+            self.sounding_untethered.remove(&id);
             if self.missed_toast == Some(id) {
                 self.missed_toast = None;
             }
@@ -1302,6 +1309,11 @@ impl SettingsWindow {
         for (id, action) in pressed {
             tracing::info!(?id, ?action, "a toast button was pressed");
             self.toasts.dismiss(id, now);
+            // A prayer toast dismissed by hand stops its Azan even when the toast was
+            // one that would have dismissed itself (FEAT-0090).
+            if self.sounding_untethered.remove(&id) {
+                self.audio.stop();
+            }
             if action == ot_toast::Action::Open {
                 // Settings comes forward; landing on the reminder itself
                 // needs the reminder list (FEAT-0046). The missed toast's
@@ -1469,6 +1481,7 @@ impl SettingsWindow {
                 Some(&preview.template),
                 Some(formatted_time(now)),
                 self.prayer_place.as_deref(),
+                self.settings.prayer.toast_duration(),
             );
             let id = self.toasts.push_first(spec, Instant::now());
             // The preview is a fire as far as the sound goes: it plays what a
@@ -1480,7 +1493,12 @@ impl SettingsWindow {
                 self.root.path(),
             ) {
                 self.audio.play(clip);
-                self.sounding.insert(id);
+                if self.settings.prayer.toast_duration().is_some() {
+                    // It dismisses itself; the Azan plays on (FEAT-0090).
+                    self.sounding_untethered.insert(id);
+                } else {
+                    self.sounding.insert(id);
+                }
             }
         }
         // A changed setting or place is a new day to work out, now.
@@ -2749,6 +2767,7 @@ impl SettingsWindow {
                     fired.template.as_ref(),
                     Some(formatted_time(now)),
                     self.prayer_place.as_deref(),
+                    self.settings.prayer.toast_duration(),
                 );
                 let persistent = spec.behaviour.persistent;
                 let id = self.toasts.push_first(spec, Instant::now());
@@ -2763,7 +2782,12 @@ impl SettingsWindow {
                     self.root.path(),
                 ) {
                     self.audio.play(clip);
-                    self.sounding.insert(id);
+                    if self.settings.prayer.toast_duration().is_some() {
+                        // It dismisses itself; the Azan plays on (FEAT-0090).
+                        self.sounding_untethered.insert(id);
+                    } else {
+                        self.sounding.insert(id);
+                    }
                 }
                 self.reminder_toasts.insert(
                     id,

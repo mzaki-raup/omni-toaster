@@ -875,6 +875,17 @@ prayer-notify-hint = The five daily prayers always have a notification.
 prayer-azan-window-label = Missed Prayer Window (Minutes)
 # The hint under that field.
 prayer-azan-window-hint = A prayer missed while the PC was off is listed if it is no older than this. Older ones are dropped.
+# The label of the dropdown for how long a prayer's toast stays before dismissing itself.
+prayer-toast-duration = Prayer Toast Duration
+# The hint under that dropdown.
+prayer-toast-duration-hint = How long a prayer's toast stays before it dismisses itself. An Azan keeps playing to its end.
+# The dropdown's default: the toast stays until Dismiss is pressed, up to the ten-minute cap.
+prayer-toast-until-dismissed = Until Dismissed
+# A duration choice in that dropdown, in seconds.
+prayer-toast-seconds = { $count ->
+    [one] 1 second
+   *[other] { $count } seconds
+}
 # The label of the field for how many minutes before a prayer its reminder comes.
 prayer-before-label = Remind Before (Minutes)
 # The hint under the per-prayer "remind before" checkboxes.

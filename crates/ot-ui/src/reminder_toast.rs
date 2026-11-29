@@ -111,6 +111,9 @@ pub fn prayer_spec(
     template: Option<&Template>,
     timestamp: Option<String>,
     place: Option<&str>,
+    // How long its toast is to stay before dismissing itself, in seconds; `None` is
+    // the persistent toast up to the ten-minute cap (FEAT-0090).
+    stay: Option<u32>,
 ) -> ot_toast::ToastSpec {
     let name = crate::prayer_pane::prayer_name(prayer);
     let title = non_empty(template.and_then(|t| t.custom_title.as_deref()))
@@ -139,8 +142,23 @@ pub fn prayer_spec(
     let mut spec = prefs.spec(content);
     // Dismiss only: an Azan is not put off.
     spec.behaviour.actions = 1;
-    spec.behaviour.persistent = true;
-    spec.behaviour.duration_secs = ot_toast::spec::PERSISTENT_CAP_SECS;
+    match stay {
+        // A chosen duration (FEAT-0090): an ordinary timed toast, clamped by the
+        // model, within its own display range. It closes by itself and the sound is
+        // not stopped with it, so an Azan plays to its end.
+        Some(seconds) => {
+            spec.behaviour.persistent = false;
+            spec.behaviour.duration_secs = ot_toast::spec::DURATION_SECS.clamp(
+                f32::from(u16::try_from(seconds).unwrap_or(u16::MAX)),
+                "prayer toast duration",
+            );
+        }
+        // The default: persistent up to the ten-minute cap, as every prayer's toast was.
+        None => {
+            spec.behaviour.persistent = true;
+            spec.behaviour.duration_secs = ot_toast::spec::PERSISTENT_CAP_SECS;
+        }
+    }
     spec
 }
 
@@ -631,6 +649,7 @@ mod tests {
                 None,
                 Some("5:49 am".into()),
                 None,
+                None,
             );
             assert!(spec.behaviour.persistent, "{language:?}");
             assert_eq!(
@@ -663,6 +682,50 @@ mod tests {
     }
 
     #[test]
+    fn a_prayers_toast_can_be_given_its_own_duration_while_a_reminder_keeps_the_general_one() {
+        // FEAT-0090: the prayer toast's own duration, within the model's range.
+        let mut prefs = ot_toast::Prefs::default();
+        prefs.behaviour.duration_secs = 12.0;
+        let persistent = prayer_spec(&prefs, "fajr", None, None, None, None);
+        assert!(persistent.behaviour.persistent, "the default is as it was");
+        assert_eq!(
+            persistent.behaviour.duration_secs,
+            ot_toast::spec::PERSISTENT_CAP_SECS
+        );
+        let timed = prayer_spec(&prefs, "fajr", None, None, None, Some(8));
+        assert!(!timed.behaviour.persistent, "it dismisses itself");
+        assert_eq!(timed.behaviour.duration_secs, 8.0);
+        assert_eq!(timed.behaviour.actions, 1, "Dismiss only, as before");
+        assert_eq!(timed.clone().clamped(), timed, "the model agrees");
+        assert_eq!(
+            prayer_spec(&prefs, "fajr", None, None, None, Some(2))
+                .behaviour
+                .duration_secs,
+            3.0,
+            "clamped up to the model's minimum"
+        );
+        assert_eq!(
+            prayer_spec(&prefs, "fajr", None, None, None, Some(500))
+                .behaviour
+                .duration_secs,
+            60.0,
+            "and down to its maximum"
+        );
+        // A reminder's toast is untouched: the general duration still applies.
+        let reminder_toast = spec(
+            &prefs,
+            &reminder("Minum air", None),
+            None,
+            None,
+            None,
+            0,
+            10,
+        );
+        assert!(!reminder_toast.behaviour.persistent);
+        assert_eq!(reminder_toast.behaviour.duration_secs, 12.0);
+    }
+
+    #[test]
     fn a_prayer_templates_own_text_wins_and_empty_fields_fall_back_in_the_active_language() {
         let _turn = LANGUAGE.lock().unwrap_or_else(|e| e.into_inner());
         let prefs = ot_toast::Prefs::default();
@@ -673,14 +736,14 @@ mod tests {
         );
         for language in [Language::English, Language::Malay] {
             in_language(language);
-            let own = prayer_spec(&prefs, "fajr", Some(&written), None, None);
+            let own = prayer_spec(&prefs, "fajr", Some(&written), None, None, None);
             assert_eq!(own.content.title, "Bangun, Subuh dah masuk", "{language:?}");
             assert_eq!(own.content.body, "Jangan lewat.");
             assert!(own.content.accent.is_some(), "the template's accent");
 
             // Nothing written: the built-in text, in the language in force.
             let blank = prayer_template(None, None, None);
-            let built_in = prayer_spec(&prefs, "fajr", Some(&blank), None, None);
+            let built_in = prayer_spec(&prefs, "fajr", Some(&blank), None, None, None);
             let name = crate::prayer_pane::prayer_name("fajr");
             assert_eq!(built_in.content.title, name);
             assert!(built_in.content.body.contains(&name));
@@ -689,7 +752,10 @@ mod tests {
                 "the global accent applies"
             );
             // No template at all is the same as an empty one.
-            assert_eq!(prayer_spec(&prefs, "fajr", None, None, None), built_in);
+            assert_eq!(
+                prayer_spec(&prefs, "fajr", None, None, None, None),
+                built_in
+            );
         }
     }
 
@@ -703,6 +769,7 @@ mod tests {
             Some(&template),
             Some("5:49 am".into()),
             Some("Kuala Lumpur (WLY01)"),
+            None,
         );
         let preview = prayer_spec(
             &prefs,
@@ -710,6 +777,7 @@ mod tests {
             Some(&template),
             Some("5:49 am".into()),
             Some("Kuala Lumpur (WLY01)"),
+            None,
         );
         assert_eq!(fire, preview, "one function, so one toast");
         assert_eq!(
@@ -734,8 +802,8 @@ mod tests {
             sound: Some("assets/bell.wav".to_owned()),
             ..prayer_template(None, None, None)
         };
-        let fire = prayer_spec(&prefs, "fajr", Some(&template), None, Some("Kuching"));
-        let preview = prayer_spec(&prefs, "fajr", Some(&template), None, Some("Kuching"));
+        let fire = prayer_spec(&prefs, "fajr", Some(&template), None, Some("Kuching"), None);
+        let preview = prayer_spec(&prefs, "fajr", Some(&template), None, Some("Kuching"), None);
         assert_eq!(fire, preview, "one function, so one toast");
         assert_eq!(fire.content.icon.as_deref(), Some("assets/mark.png"));
         assert_eq!(fire.content.image.as_deref(), Some("assets/mosque.png"));
@@ -755,7 +823,7 @@ mod tests {
             Some(ot_media::Clip::File(root.join("assets/bell.wav")))
         );
         // Without a chosen icon the app's own shows, as before.
-        let plain = prayer_spec(&prefs, "fajr", None, None, None);
+        let plain = prayer_spec(&prefs, "fajr", None, None, None, None);
         assert_eq!(plain.content.icon, None);
     }
 
@@ -942,7 +1010,14 @@ mod tests {
         );
         assert_eq!(spec.content.note.as_deref(), Some("Kuala Lumpur"));
         // The prayer, its reminder and the preview all say it, on the same line.
-        let prayer = prayer_spec(&prefs, "dhuhr", None, None, Some("Kuala Lumpur (WLY01)"));
+        let prayer = prayer_spec(
+            &prefs,
+            "dhuhr",
+            None,
+            None,
+            Some("Kuala Lumpur (WLY01)"),
+            None,
+        );
         assert_eq!(prayer.content.note.as_deref(), Some("Kuala Lumpur (WLY01)"));
         assert!(
             !prayer.content.body.contains("WLY01"),
