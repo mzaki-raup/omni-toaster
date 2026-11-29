@@ -951,6 +951,8 @@ weather-storm = Ribut petir
 weather-snow = Salji
 # Nama keadaan cuaca: kabus.
 weather-fog = Kabus
+# Keadaan ketujuh, dibaca daripada perkhidmatan kualiti udara, bukan kod cuaca (FEAT-0074).
+weather-hazy = Jerebu
 # Nama yang dipaparkan apabila perkhidmatan cuaca menghantar keadaan yang tidak dikenali aplikasi ini. Tidak pernah perkataan Inggeris daripada perkhidmatan itu.
 weather-unknown = Keadaan tidak jelas
 # Kandungan pemberitahuan apabila cuaca berubah. $from dan $to ialah nama keadaan (weather-rain dan seterusnya).

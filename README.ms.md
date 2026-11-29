@@ -53,7 +53,7 @@ bahasa:
 | Jenis | Fungsinya |
 |---|---|
 | **Azan** | Lima waktu solat harian, serta Syuruk, Imsak, Dhuha dan Jumaat secara pilihan, dengan tajuk, mesej, warna aksen dan gambar tersendiri bagi setiap waktu, audio bagi setiap waktu dan peringatan sebelum waktu secara pilihan; Imsak dan Dhuha terbatal sehingga dihidupkan dan menggunakan denting, bukan Azan |
-| **Perubahan cuaca** | Dipaparkan apabila keadaan berubah (cerah, berawan, hujan, ribut, salji, kabus) atau suhu melepasi had, setiap keadaan dengan tajuk, mesej, ikon, gambar dan bunyinya sendiri, dipilih daripada Pustaka anda |
+| **Perubahan cuaca** | Dipaparkan apabila keadaan berubah (cerah, berawan, hujan, ribut, salji, kabus, jerebu) atau suhu melepasi had, setiap keadaan dengan tajuk, mesej, ikon, gambar dan bunyinya sendiri, dipilih daripada Pustaka anda |
 | **Acara** | Peringatan sekali atau berulang, seperti dalam kalendar |
 | **Tugasan** | Tugasan dengan pencetus sebelum masanya |
 | **Ulang tahun** | Berulang setiap tahun |
@@ -399,5 +399,5 @@ Koordinat tempat dalam jadual zon datang daripada
 ialah milik JAKIM ([data/README.md](data/README.md)).
 
 Data cuaca datang daripada [Open-Meteo](https://open-meteo.com/) di bawah
-termanya sendiri. Pengiraan waktu solat menggunakan crate
+termanya sendiri; perkhidmatan kualiti udaranya membekalkan bacaan jerebu. Pengiraan waktu solat menggunakan crate
 [`adhan`](https://crates.io/crates/adhan).

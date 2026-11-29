@@ -90,10 +90,15 @@ const MIGRATIONS: &[(i64, &str, &str)] = &[
         "013_imsak_dhuha_templates.sql",
         include_str!("../migrations/013_imsak_dhuha_templates.sql"),
     ),
+    (
+        14,
+        "014_weather_haze.sql",
+        include_str!("../migrations/014_weather_haze.sql"),
+    ),
 ];
 
 /// The schema version this build migrates to: the last migration's number.
-pub const SCHEMA_VERSION: i64 = 13;
+pub const SCHEMA_VERSION: i64 = 14;
 
 /// The database file, relative to the data root.
 const DB_RELATIVE_PATH: &str = "data/omnitoaster.db";
@@ -272,7 +277,7 @@ mod tests {
     #[test]
     fn a_fresh_database_migrates_to_the_latest_version() {
         let store = Store::open_in_memory().expect("opens");
-        assert_eq!(store.schema_version().expect("version"), 13);
+        assert_eq!(store.schema_version().expect("version"), 14);
     }
 
     #[test]
@@ -314,13 +319,13 @@ mod tests {
         {
             let store = Store::open(dir.path()).expect("first open");
             store.set_setting("theme", "dark").expect("write");
-            assert_eq!(store.schema_version().expect("version"), 13);
+            assert_eq!(store.schema_version().expect("version"), 14);
         }
 
         // Re-opening must not re-run 001 — which would fail on the existing
         // tables — and must leave the data alone.
         let store = Store::open(dir.path()).expect("second open");
-        assert_eq!(store.schema_version().expect("version"), 13);
+        assert_eq!(store.schema_version().expect("version"), 14);
         assert_eq!(
             store.setting("theme").expect("read").as_deref(),
             Some("dark"),
@@ -349,7 +354,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 13);
+        assert_eq!(store.schema_version().expect("version"), 14);
         let label: String = store
             .connection()
             .query_row("SELECT label FROM asset WHERE sha256 = 'abc'", [], |row| {
@@ -386,7 +391,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 13);
+        assert_eq!(store.schema_version().expect("version"), 14);
         let conn = store.connection();
 
         let (title, key, lang): (String, Option<String>, Option<String>) = conn
@@ -442,7 +447,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 13);
+        assert_eq!(store.schema_version().expect("version"), 14);
         let conn = store.connection();
         let title: String = conn
             .query_row("SELECT title FROM reminder WHERE id = 1", [], |row| {
@@ -486,7 +491,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 13);
+        assert_eq!(store.schema_version().expect("version"), 14);
         let prayer = store.location().expect("reads").expect("the prayer place");
         let weather = store
             .weather_location()
@@ -533,7 +538,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 13);
+        assert_eq!(store.schema_version().expect("version"), 14);
         let fajr = store
             .template_for_prayer("fajr")
             .expect("reads")
@@ -570,7 +575,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 13);
+        assert_eq!(store.schema_version().expect("version"), 14);
         let reminder = store.reminder(5).expect("reads").expect("kept");
         assert_eq!(reminder.draft.title, "Bayar bil", "kept");
         assert_eq!(
@@ -612,7 +617,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 13);
+        assert_eq!(store.schema_version().expect("version"), 14);
         let reminder = store.reminder(5).expect("reads").expect("kept");
         assert_eq!(reminder.draft.title, "Bayar bil", "kept");
         assert_eq!(
@@ -659,7 +664,7 @@ mod tests {
         }
 
         let store = Store::open(dir.path()).expect("migrates");
-        assert_eq!(store.schema_version().expect("version"), 13);
+        assert_eq!(store.schema_version().expect("version"), 14);
         let fajr = store
             .template_for_prayer("fajr")
             .expect("reads")
@@ -673,6 +678,55 @@ mod tests {
             assert_eq!(template.custom_title, None, "{prayer}: the built-in text");
             assert_eq!(template.sound_mode, None, "{prayer}: the default sound");
         }
+    }
+
+    #[test]
+    fn a_version_13_database_gains_haze_and_keeps_its_fog_template_and_cache() {
+        // 014 on an existing database (FEAT-0074): the file as v0.29.0 left it, its
+        // Fog template carrying the user's own title and a cached answer.
+        let dir = tempfile::tempdir().expect("temp dir");
+        std::fs::create_dir_all(dir.path().join("data")).expect("mkdir");
+        {
+            let conn =
+                Connection::open(dir.path().join(DB_RELATIVE_PATH)).expect("a version 13 file");
+            for migration in &MIGRATIONS[..13] {
+                conn.execute_batch(migration.2)
+                    .expect("an earlier migration");
+            }
+            conn.pragma_update(None, "user_version", 13i64)
+                .expect("version 13");
+            conn.execute(
+                "UPDATE category SET custom_title = 'Kabut tebal' WHERE weather_key = 'fog'",
+                [],
+            )
+            .expect("a template of the user's");
+            conn.execute(
+                "INSERT INTO location (id, name, lat, lon, tz, source, updated_at)                  VALUES (2, 'Kuala Lumpur', 3.14, 101.69, 'Asia/Kuala_Lumpur', 'manual', 'now')",
+                [],
+            )
+            .expect("the weather place");
+            conn.execute(
+                "INSERT INTO weather_cache (location_id, fetched_at, payload_json)                  VALUES (2, '2026-11-29T10:00:00Z', '   ')",
+                [],
+            )
+            .expect("a cached answer");
+        }
+
+        let store = Store::open(dir.path()).expect("migrates");
+        assert_eq!(store.schema_version().expect("version"), 14);
+        let fog = store
+            .template_for_weather("fog")
+            .expect("reads")
+            .expect("there");
+        assert_eq!(fog.custom_title.as_deref(), Some("Kabut tebal"), "kept");
+        let hazy = store
+            .template_for_weather("hazy")
+            .expect("reads")
+            .expect("a hazy template");
+        assert_eq!(hazy.custom_title, None, "the built-in text");
+        let cached = store.weather().expect("reads").expect("the cache is kept");
+        assert_eq!(cached.payload_json, "   ");
+        assert_eq!(cached.pm2_5, None, "and no reading until one is fetched");
     }
 
     #[test]
@@ -761,7 +815,7 @@ mod tests {
                 error,
                 StoreError::FromTheFuture {
                     found: 99,
-                    known: 13
+                    known: 14
                 }
             ),
             "got {error:?}"

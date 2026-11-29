@@ -143,6 +143,7 @@ edited once it has shipped; a correction is a new migration.
 | `011_reminder_media.sql` | 4 | `reminder.image_id`, `accent_color`, `sound_mode` and `sound_id`: a reminder's own picture, accent and sound, each NULL for its type's default (FEAT-0086). The two ids reference `asset`, so a removed entry is cleared and "in use" sees it |
 | `012_reminder_icon.sql` | 4 | `reminder.icon_id`: a reminder's own header icon, from the Icons or Images library, NULL for its type's and then the app's own (FEAT-0091). It references `asset`, so a removed entry is cleared and "in use" sees it |
 | `013_imsak_dhuha_templates.sql` | 4 | a `category` row for Imsak and one for Dhuha: the two optional prayers' templates, so each has a custom text, icon, picture, accent and sound like every other prayer (FEAT-0087). Nothing is seeded in them; the built-in text and the chime are the defaults |
+| `014_weather_haze.sql` | 4 | `weather_cache.pm2_5` and a `category` row for the hazy condition: the air-quality reading kept beside the cached forecast so Hazy survives offline, and its template like the other six classes' (FEAT-0074, ADR-025) |
 
 Every migration is tested on both a fresh database and an existing one
 ([.claude/rules/testing.md](../.claude/rules/testing.md)).

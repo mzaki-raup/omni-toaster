@@ -7,7 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 ## Unreleased
 
-- (nothing yet)
+### Added
+
+- **Hazy** weather is a seventh condition: a change to it is told like any other, read from Open-Meteo's air-quality service (PM2.5 at or over 35 µg/m³, fog still wins) and cached beside the forecast, with its own template, picture and checkbox (FEAT-0074).
 
 ## 0.29.0 — 2026-11-29
 

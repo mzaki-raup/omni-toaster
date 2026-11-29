@@ -48,7 +48,7 @@ header icon, image, accent colour, sound and style overrides — in both languag
 | Type | What it does |
 |---|---|
 | **Azan prayer** | The five daily prayers, plus optional Syuruk, Imsak, Dhuha and Jumu'ah, with a title, message, accent and picture of their own for each prayer, per-prayer audio and an optional pre-prayer reminder; Imsak and Dhuha are off until switched on and use the chime, not the Azan |
-| **Weather change** | Fires on a condition change (clear, cloudy, rain, storm, snow, fog) or a temperature threshold, each condition with its own title, message, icon, picture and sound, chosen from your Libraries |
+| **Weather change** | Fires on a condition change (clear, cloudy, rain, storm, snow, fog, hazy) or a temperature threshold, each condition with its own title, message, icon, picture and sound, chosen from your Libraries |
 | **Event** | A one-off or recurring calendar-style reminder |
 | **Task** | A to-do with an offset-before trigger |
 | **Anniversary** | Yearly recurrence |
@@ -367,5 +367,5 @@ The zone table's place coordinates come from
 names are JAKIM's ([data/README.md](data/README.md)).
 
 Weather data comes from [Open-Meteo](https://open-meteo.com/) under its own
-terms. Prayer calculation uses the [`adhan`](https://crates.io/crates/adhan)
+terms; its air-quality service supplies the haze reading. Prayer calculation uses the [`adhan`](https://crates.io/crates/adhan)
 crate.

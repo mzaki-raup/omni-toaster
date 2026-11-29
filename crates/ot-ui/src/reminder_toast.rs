@@ -312,6 +312,7 @@ pub fn weather_image(condition: ot_weather::condition::Condition) -> Option<&'st
         Condition::Rain => "@builtin/downpour",
         Condition::Storm => "@builtin/thunderstorm",
         Condition::Fog => "@builtin/fog",
+        Condition::Hazy => "@builtin/hazy",
         Condition::Snow | Condition::Unknown => return None,
     })
 }
@@ -935,6 +936,29 @@ mod tests {
             weather_spec(&prefs, &fall, None, None, None).content.body,
             "Suhu 6 \u{b0}C lebih sejuk berbanding 3 jam lalu, kini 25 \u{b0}C."
         );
+        in_language(Language::English);
+    }
+
+    #[test]
+    fn hazy_air_makes_a_toast_with_its_own_word_and_picture() {
+        // FEAT-0074: the seventh condition has its own key in both languages and
+        // the hazy picture that already ships.
+        use ot_weather::condition::Condition;
+        use ot_weather::detect::Change;
+        let _guard = LANGUAGE.lock().unwrap_or_else(|p| p.into_inner());
+        let prefs = ot_toast::Prefs::default();
+        let haze = Change::Condition {
+            from: Condition::Clear,
+            to: Condition::Hazy,
+        };
+        in_language(Language::English);
+        let spec = weather_spec(&prefs, &haze, None, None, None);
+        assert_eq!(spec.content.title, "Hazy");
+        assert_eq!(spec.content.body, "The weather changed from Clear to Hazy.");
+        assert_eq!(spec.content.image.as_deref(), Some("@builtin/hazy"));
+        in_language(Language::Malay);
+        let spec = weather_spec(&prefs, &haze, None, None, None);
+        assert_eq!(spec.content.title, "Jerebu");
         in_language(Language::English);
     }
 

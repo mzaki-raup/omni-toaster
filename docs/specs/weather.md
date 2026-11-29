@@ -31,7 +31,7 @@ credentials ([ADR-011](../08-decisions.md)).
 
 | Trigger | Fires when |
 |---|---|
-| Condition change | The condition class changes: clear · cloudy · rain · storm · snow · fog |
+| Condition change | The condition class changes: clear · cloudy · rain · storm · snow · fog · hazy (the last from the air-quality reading, ADR-025) |
 | Threshold | A temperature move beyond a set delta in a window — a 5 °C drop within 3 hours, say |
 
 A change fires **once**. Flapping between two classes must not produce a toast
@@ -49,6 +49,11 @@ Temperature is °C in both languages.
 
 A code we do not recognize maps to a generic key and is logged, so an added
 code is a log line rather than an empty toast.
+
+**Haze is not a sky.** No WMO code names it, so it is a seventh class read from
+Open-Meteo's air-quality service: PM2.5 at or over 35 µg/m³ is Hazy, unless the
+code is fog — fog wins, because fog is what a person in it sees (ADR-025). It has
+its own `weather-hazy` key in both languages and the built-in `hazy` picture.
 
 ## 6. Templates
 
@@ -70,7 +75,7 @@ default text" to restore it.
 
 ## 8. Data
 
-`weather_cache (location_id, fetched_at, payload_json)` and `location` — see
+`weather_cache (location_id, fetched_at, payload_json, pm2_5)` and `location` — see
 [05-data-model-and-storage.md](../05-data-model-and-storage.md). The cache is
 disposable: deleting it costs a refetch, never correctness.
 
@@ -117,6 +122,9 @@ cargo run -p omnitoaster -- --data-dir ./tmp-data
    where two readings already mean 15 to 30 minutes.
 2. Whether a severe-weather alert (as opposed to a condition change) deserves
    the Alarm priority class.
+3. Whether 35 µg/m³ is the right haze threshold for Malaysia: it is the WHO's
+   24-hour interim target 4 and where haze is first visible, but a user may want
+   it tunable, or the Malaysian API reported instead of PM2.5.
 
 ## What is implemented
 
@@ -145,6 +153,17 @@ cargo run -p omnitoaster -- --data-dir ./tmp-data
   cache, because another place's weather is not this place's; choosing the same place
   again keeps it. Moving the **prayer** place no longer touches it (FEAT-0072: the two
   places are independent). The cache belongs to `location` row 2.
+- **Haze (FEAT-0074, ADR-025).** A seventh class, `Condition::Hazy`, read from
+  Open-Meteo's air-quality service by a second request each poll:
+  `ot_weather::air::parse` reads `current.pm2_5` (size-capped and sanity-ranged),
+  `air::is_hazy` is PM2.5 ≥ 35 µg/m³, and `condition::with_air` folds it into the
+  reading — unless the code is fog. The service caches it beside the forecast
+  (`weather_cache.pm2_5`, migration 014) so the pane says Hazy offline, and a failed
+  second request is `None`, no information, never haze. The fixture answers are in
+  `crates/ot-weather/tests/fixtures/open-meteo-air-2026-11-29/`; the class has its
+  template row, its checkbox and its `weather-hazy` key from migration 014, and
+  `--simulate-pm25 <value>` (debug only) makes a fake air reading for watching a
+  change to Hazy.
 - **Change detection (FEAT-0068).** `ot_weather::detect::Detector` is a plain value fed
   one fresh `Observation` at a time (no clock, no I/O) that returns the `Change`s.
   The first reading is a silent baseline. A class change fires once, on its second
