@@ -975,6 +975,8 @@ weather-storm = Thunderstorm
 weather-snow = Snow
 # The name of a weather condition: fog.
 weather-fog = Fog
+# The seventh condition, read from the air-quality service rather than a weather code (FEAT-0074).
+weather-hazy = Hazy
 # The name shown when the weather service sends a condition this app does not know. Never an English word from the service.
 weather-unknown = Unclear conditions
 # The body of the notification when the weather changes. $from and $to are condition names (weather-rain and so on).

@@ -26,11 +26,14 @@ pub const NOTIFIED_SETTING: &str = "weather.notified";
 pub const DEFAULT_TTL: SignedDuration = SignedDuration::from_hours(2);
 
 /// The cached answer and when it was fetched.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct CachedWeather {
     pub fetched_at: Timestamp,
     /// The body exactly as Open-Meteo sent it.
     pub payload_json: String,
+    /// The PM2.5 the air-quality service gave with it, in µg/m³, or `None` when
+    /// it had no reading — which is no information, never haze (FEAT-0074).
+    pub pm2_5: Option<f64>,
 }
 
 impl CachedWeather {
@@ -60,25 +63,26 @@ impl Store {
         longitude: f64,
         fetched_at: Timestamp,
         payload_json: &str,
+        pm2_5: Option<f64>,
     ) -> Result<bool, StoreError> {
         let written = self.conn.execute(
-            "INSERT INTO weather_cache (location_id, fetched_at, payload_json)              SELECT ?1, ?2, ?3 FROM location WHERE id = ?1 AND lat = ?4 AND lon = ?5              ON CONFLICT (location_id) DO UPDATE SET fetched_at = excluded.fetched_at,              payload_json = excluded.payload_json",
-            params![WEATHER_ROW, stamp(fetched_at), payload_json, latitude, longitude],
+            "INSERT INTO weather_cache (location_id, fetched_at, payload_json, pm2_5)              SELECT ?1, ?2, ?3, ?4 FROM location WHERE id = ?1 AND lat = ?5 AND lon = ?6              ON CONFLICT (location_id) DO UPDATE SET fetched_at = excluded.fetched_at,              payload_json = excluded.payload_json, pm2_5 = excluded.pm2_5",
+            params![WEATHER_ROW, stamp(fetched_at), payload_json, pm2_5, latitude, longitude],
         )?;
         Ok(written > 0)
     }
 
     /// The cached weather, if there is any.
     pub fn weather(&self) -> Result<Option<CachedWeather>, StoreError> {
-        let row: Option<(String, String)> = self
+        let row: Option<(String, String, Option<f64>)> = self
             .conn
             .query_row(
-                "SELECT fetched_at, payload_json FROM weather_cache WHERE location_id = ?1",
+                "SELECT fetched_at, payload_json, pm2_5 FROM weather_cache WHERE location_id = ?1",
                 params![WEATHER_ROW],
-                |row| Ok((row.get(0)?, row.get(1)?)),
+                |row| Ok((row.get(0)?, row.get(1)?, row.get(2)?)),
             )
             .optional()?;
-        let Some((fetched_at, payload_json)) = row else {
+        let Some((fetched_at, payload_json, pm2_5)) = row else {
             return Ok(None);
         };
         // A time this build cannot read is a cache it cannot use, which is the
@@ -87,6 +91,7 @@ impl Store {
             Ok(fetched_at) => Ok(Some(CachedWeather {
                 fetched_at,
                 payload_json,
+                pm2_5,
             })),
             Err(error) => {
                 tracing::warn!(%error, "the cached weather has an unreadable time and was ignored");
@@ -136,20 +141,28 @@ mod tests {
         let store = store_with_place();
         assert_eq!(store.weather().expect("reads"), None, "nothing yet");
         store
-            .write_weather(3.15, 101.69, at("2026-11-26T11:00:00Z"), r#"{"a":1}"#)
+            .write_weather(
+                3.15,
+                101.69,
+                at("2026-11-26T11:00:00Z"),
+                r#"{"a":1}"#,
+                Some(22.8),
+            )
             .expect("written");
         assert_eq!(
             store.weather().expect("reads"),
             Some(CachedWeather {
                 fetched_at: at("2026-11-26T11:00:00Z"),
-                payload_json: r#"{"a":1}"#.into()
+                payload_json: r#"{"a":1}"#.into(),
+                pm2_5: Some(22.8),
             })
         );
         store
-            .write_weather(3.15, 101.69, at("2026-11-26T11:30:00Z"), r#"{"b":2}"#)
+            .write_weather(3.15, 101.69, at("2026-11-26T11:30:00Z"), r#"{"b":2}"#, None)
             .expect("written");
         let now = store.weather().expect("reads").expect("a row");
         assert_eq!(now.payload_json, r#"{"b":2}"#, "one row, replaced");
+        assert_eq!(now.pm2_5, None, "and no reading replaces one");
         let rows: i64 = store
             .conn
             .query_row("SELECT count(*) FROM weather_cache", [], |r| r.get(0))
@@ -162,6 +175,7 @@ mod tests {
         let cached = CachedWeather {
             fetched_at: at("2026-11-26T10:00:00Z"),
             payload_json: String::new(),
+            pm2_5: None,
         };
         assert_eq!(
             cached.age(at("2026-11-26T10:30:00Z")),
@@ -183,7 +197,7 @@ mod tests {
         let store = Store::open_in_memory().expect("opens");
         assert!(
             !store
-                .write_weather(3.15, 101.69, at("2026-11-26T11:00:00Z"), "{}")
+                .write_weather(3.15, 101.69, at("2026-11-26T11:00:00Z"), "{}", None)
                 .expect("not an error")
         );
         assert_eq!(store.weather().expect("reads"), None);
@@ -193,7 +207,7 @@ mod tests {
     fn emptying_it_costs_nothing_but_a_fetch() {
         let store = store_with_place();
         store
-            .write_weather(3.15, 101.69, at("2026-11-26T11:00:00Z"), "{}")
+            .write_weather(3.15, 101.69, at("2026-11-26T11:00:00Z"), "{}", None)
             .expect("written");
         store.clear_weather().expect("cleared");
         assert_eq!(store.weather().expect("reads"), None);
@@ -203,7 +217,7 @@ mod tests {
     fn moving_the_weather_place_empties_the_cache_and_the_told_class_and_the_same_place_does_not() {
         let store = store_with_place();
         store
-            .write_weather(3.15, 101.69, at("2026-11-26T11:00:00Z"), "{}")
+            .write_weather(3.15, 101.69, at("2026-11-26T11:00:00Z"), "{}", None)
             .expect("written");
         store
             .set_setting(NOTIFIED_SETTING, "rain")
@@ -234,7 +248,7 @@ mod tests {
     fn moving_the_prayer_place_leaves_the_weather_place_and_its_cache_alone() {
         let store = store_with_place();
         store
-            .write_weather(3.15, 101.69, at("2026-11-26T11:00:00Z"), "{}")
+            .write_weather(3.15, 101.69, at("2026-11-26T11:00:00Z"), "{}", None)
             .expect("written");
         store
             .save_manual_location(&place(1.55, 110.35))
@@ -277,13 +291,13 @@ mod tests {
             .save_weather_location(&place(1.55, 110.35))
             .expect("saved");
         let written = store
-            .write_weather(3.15, 101.69, at("2026-11-26T11:00:00Z"), "{}")
+            .write_weather(3.15, 101.69, at("2026-11-26T11:00:00Z"), "{}", None)
             .expect("not an error");
         assert!(!written, "the old place's sky is not written");
         assert_eq!(store.weather().expect("reads"), None);
         assert!(
             store
-                .write_weather(1.55, 110.35, at("2026-11-26T11:00:00Z"), "{}")
+                .write_weather(1.55, 110.35, at("2026-11-26T11:00:00Z"), "{}", None)
                 .expect("written"),
             "the new place's is"
         );
@@ -293,7 +307,7 @@ mod tests {
     fn a_damaged_time_is_the_same_as_no_cache() {
         let store = store_with_place();
         store
-            .write_weather(3.15, 101.69, at("2026-11-26T11:00:00Z"), "{}")
+            .write_weather(3.15, 101.69, at("2026-11-26T11:00:00Z"), "{}", None)
             .expect("written");
         store
             .conn
@@ -312,7 +326,13 @@ mod tests {
                 .save_manual_location(&place(3.15, 101.69))
                 .expect("saved");
             store
-                .write_weather(3.15, 101.69, at("2026-11-26T11:00:00Z"), r#"{"kept":true}"#)
+                .write_weather(
+                    3.15,
+                    101.69,
+                    at("2026-11-26T11:00:00Z"),
+                    r#"{"kept":true}"#,
+                    None,
+                )
                 .expect("written");
         }
         let again = Store::open(dir.path()).expect("opens again");

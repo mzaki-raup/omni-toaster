@@ -957,3 +957,45 @@ signatures `rsign2` makes by default are accepted. The tests sign with a throwaw
 made at run time by the `minisign` crate (a dev-dependency, MIT), so no private key is
 ever committed, and one test verifies the **real** v0.18.0 manifest and signature
 (captured in `tests/fixtures/real-0.18.0/`) against the embedded key.
+
+## ADR-025 · Haze is a seventh condition, read from Open-Meteo's air quality
+
+**Status:** Accepted 2026-11-29 · **Phase:** 6 · **Builds on:** ADR-023, ADR-024
+
+**Context.** The owner asked for hazy weather to notify too ("Add hazy weather to
+notify user too"), and chose an **air-quality or visibility reading** as the source,
+because Open-Meteo's forecast has no haze code: its 29 WMO codes say nothing about
+particles in the air. FEAT-0074 does what FEAT-0065 and FEAT-0049 did, ask the live
+service and build only on what it shows. Captured on 2026-11-29 in
+`crates/ot-weather/tests/fixtures/open-meteo-air-2026-11-29/`: Kuala Lumpur PM2.5
+22.8 µg/m³ with visibility 2,780 m in drizzle (code 55), Kuching 4.2 with 5,760 m
+(code 51) and Delhi 72.6 with 7,600 m under a clear code 0. Visibility is a poor
+proxy: rain lowers it, and Delhi's hazy sky still reports 7.6 km. The air-quality
+service (`https://air-quality-api.open-meteo.com/v1/air-quality`, `current=pm2_5`,
+`timezone=GMT`) is a second host and a second request, no key, answering the same
+JSON and units shape the forecast does.
+
+**Decision.** Haze is `Condition::Hazy`, a seventh class no WMO code names. A
+reading with **PM2.5 at or over 35 µg/m³** is hazy unless the weather code is fog —
+fog wins, because fog is what a person standing in it sees. Thirty-five is the
+WHO's 24-hour interim target 4 and the US "unhealthy for sensitive groups" edge,
+where haze is first visible in Malaysia; Delhi's reading is over it, Kuala
+Lumpur's and Kuching's are not. The service asks for the PM2.5 on every poll — two
+requests per poll, about 2,900 a day at the 30-minute default, inside the free
+tier's 10,000 — and a failed second request is no information for that poll, never
+haze. The reading is cached beside the forecast (`weather_cache.pm2_5`, migration
+014) so the pane can still say Hazy offline, and stale data never notifies as
+anything (FEAT-0068). `--simulate-pm25` (debug only) gives the fake sky a fake
+air reading so a change to Hazy can be watched.
+
+**Consequences.**
+
+- A seventh `category` row, a seventh checkbox in Settings ▸ Weather and a
+  `weather-hazy` key in both languages; the built-in `hazy` picture, which already
+  shipped, is the class's picture.
+- Every poll is two requests to one provider, and a hazy reading costs the same as
+  a clear one: the threshold is the only new logic.
+- The 35 µg/m³ threshold is a convention, not JAKIM's or Open-Meteo's; the owner may
+  want it tunable, and it is recorded in §12 of the spec as an open question.
+- A code that is fog is never reported as Hazy, however high the particles; the two
+  readings are kept apart, and a foggy morning is still fog.

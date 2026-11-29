@@ -24,7 +24,7 @@ use jiff::{SignedDuration, Timestamp};
 use ot_core::{DataRoot, Settings};
 use ot_store::Store;
 use ot_store::weather::DEFAULT_TTL;
-use ot_weather::condition::{Condition, classify};
+use ot_weather::condition::{Condition, classify, with_air};
 use ot_weather::detect::{Change, Detector, Direction, Threshold};
 use ot_weather::fetch::{self, Cancel, FetchError};
 use ot_weather::observation::{Observation, parse};
@@ -47,7 +47,8 @@ pub fn place_label(place: &ot_store::location::StoredLocation) -> Option<String>
     crate::reminder_toast::place_line(&place.name, None, place.latitude, place.longitude)
 }
 
-/// What a fetch is: a place in, an observation and the body it was read from out.
+/// What a fetch is: a place in, an observation and the body it was read from out,
+/// and the air-quality reading the observation cannot carry on its own.
 pub trait Fetch: Send {
     fn fetch(
         &self,
@@ -55,6 +56,18 @@ pub trait Fetch: Send {
         longitude: f64,
         cancel: &Cancel,
     ) -> Result<(Observation, String), FetchError>;
+
+    /// The current PM2.5 at the place, from the air-quality service (FEAT-0074).
+    /// A reader that has no air-quality answer says `Ok(None)`: no information,
+    /// never haze.
+    fn air(
+        &self,
+        _latitude: f64,
+        _longitude: f64,
+        _cancel: &Cancel,
+    ) -> Result<Option<f64>, FetchError> {
+        Ok(None)
+    }
 }
 
 impl Fetch for fetch::Client {
@@ -65,6 +78,15 @@ impl Fetch for fetch::Client {
         cancel: &Cancel,
     ) -> Result<(Observation, String), FetchError> {
         self.fetch_with_body(latitude, longitude, cancel)
+    }
+
+    fn air(
+        &self,
+        latitude: f64,
+        longitude: f64,
+        cancel: &Cancel,
+    ) -> Result<Option<f64>, FetchError> {
+        self.air_quality(latitude, longitude, cancel)
     }
 }
 
@@ -261,7 +283,7 @@ impl Engine {
         let mut snapshot = cached.as_ref().and_then(|cache| {
             let observation = parse(cache.payload_json.as_bytes()).ok()?;
             Some(Snapshot {
-                condition: classify(observation.code),
+                condition: with_air(classify(observation.code), cache.pm2_5),
                 temperature_c: observation.temperature_c,
                 fetched_at: cache.fetched_at,
                 stale: cache.is_stale(now, ttl),
@@ -274,12 +296,29 @@ impl Engine {
 
         if due {
             match self.fetch.fetch(coordinates.0, coordinates.1, &self.cancel) {
-                Ok((observation, body)) => {
+                Ok((mut observation, body)) => {
                     if self.cancel.is_cancelled() {
                         return idle(IDLE);
                     }
+                    // The air reading is a second request; a failure there is no
+                    // information for this poll, not a failed forecast (FEAT-0074).
+                    let pm2_5 = if self.simulated.is_some() {
+                        observation.pm2_5
+                    } else {
+                        match self.fetch.air(coordinates.0, coordinates.1, &self.cancel) {
+                            Ok(pm) => pm,
+                            Err(error) => {
+                                tracing::warn!(
+                                    %error,
+                                    "the air-quality reading failed; haze is not judged this poll"
+                                );
+                                None
+                            }
+                        }
+                    };
+                    observation.pm2_5 = pm2_5;
                     if self.simulated.is_none() {
-                        match store.write_weather(coordinates.0, coordinates.1, now, &body) {
+                        match store.write_weather(coordinates.0, coordinates.1, now, &body, pm2_5) {
                             Ok(true) => {}
                             Ok(false) => {
                                 // The user chose another place while this was being
@@ -298,7 +337,7 @@ impl Engine {
                     self.failures = 0;
                     self.retry_at = None;
                     snapshot = Some(Snapshot {
-                        condition: classify(observation.code),
+                        condition: with_air(classify(observation.code), observation.pm2_5),
                         temperature_c: observation.temperature_c,
                         fetched_at: now,
                         stale: false,
@@ -324,6 +363,7 @@ impl Engine {
                     tracing::info!(
                         code = observation.code,
                         temperature = observation.temperature_c,
+                        pm2_5,
                         changes = changes.len(),
                         "the weather was fetched"
                     );
@@ -390,14 +430,14 @@ impl Service {
     /// Start the service on `root`'s store. `simulate` is a developer's weather
     /// code: the service then reads a pretend sky that is clear once and then that
     /// code, every few seconds, whatever the settings say.
-    pub fn start(root: &Path, simulate: Option<u8>) -> Self {
+    pub fn start(root: &Path, simulate: Option<u8>, simulate_pm: Option<f64>) -> Self {
         let (control, incoming) = channel();
         let (note_out, notes) = sync_channel(8);
         let cancel = Cancel::new();
         let engine = match simulate {
             Some(code) => Engine::simulating(
                 root,
-                Box::new(Simulation::new(code)),
+                Box::new(Simulation::new(code).with_pm(simulate_pm)),
                 cancel.clone(),
                 Duration::from_secs(5),
             ),
@@ -482,6 +522,9 @@ fn serve(mut engine: Engine, incoming: &Receiver<Msg>, notes: &SyncSender<Note>)
 /// without waiting for rain.
 pub struct Simulation {
     code: u8,
+    /// The PM2.5 from the second look on, when a hazy sky is what is wanted
+    /// (FEAT-0074); the first look is a clear baseline like the sky's.
+    pm2_5: Option<f64>,
     looks: std::sync::atomic::AtomicU32,
 }
 
@@ -489,8 +532,16 @@ impl Simulation {
     pub fn new(code: u8) -> Self {
         Self {
             code,
+            pm2_5: None,
             looks: std::sync::atomic::AtomicU32::new(0),
         }
+    }
+
+    /// From the second look on, give the air this PM2.5, so a change to Hazy is
+    /// watched without waiting for the real air to turn.
+    pub fn with_pm(mut self, pm2_5: Option<f64>) -> Self {
+        self.pm2_5 = pm2_5;
+        self
     }
 }
 
@@ -502,6 +553,7 @@ impl Fetch for Simulation {
             temperature_c: 28.0,
             code: if look == 0 { 0 } else { self.code },
             hourly: Vec::new(),
+            pm2_5: if look == 0 { None } else { self.pm2_5 },
         };
         Ok((observation, String::new()))
     }
@@ -536,6 +588,7 @@ mod tests {
                 .iter()
                 .map(|(before, degrees)| (minutes(T0, n - before), *degrees))
                 .collect(),
+            pm2_5: None,
         }
     }
 
@@ -1093,6 +1146,41 @@ mod tests {
                 .expect("reads"),
             None,
             "a simulation caches nothing"
+        );
+    }
+
+    #[test]
+    fn a_simulated_hazy_air_is_a_change_to_haze_on_the_third_look() {
+        // FEAT-0074: the air reading is what makes a clear sky Hazy.
+        let dir = tempfile::tempdir().expect("a scratch folder");
+        DataRoot::resolve(Some(dir.path())).expect("resolves");
+        drop(Store::open(dir.path()).expect("created"));
+        let mut engine = Engine::simulating(
+            dir.path(),
+            Box::new(Simulation::new(0).with_pm(Some(80.0))),
+            Cancel::new(),
+            Duration::from_secs(5),
+        );
+        let mut found = Vec::new();
+        let mut snapshots = Vec::new();
+        for look in 0..4 {
+            let now = at(T0) + SignedDuration::from_secs(5 * look);
+            let report = engine.run(now);
+            found.push(report.changes);
+            snapshots.push(report.snapshot.map(|snapshot| snapshot.condition));
+        }
+        assert!(found[0].is_empty() && found[1].is_empty() && found[3].is_empty());
+        assert_eq!(
+            found[2],
+            [Change::Condition {
+                from: Condition::Clear,
+                to: Condition::Hazy
+            }]
+        );
+        assert_eq!(
+            snapshots[2],
+            Some(Condition::Hazy),
+            "the pane says Hazy too"
         );
     }
 }

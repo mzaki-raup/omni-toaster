@@ -49,6 +49,10 @@ pub enum FetchError {
 
 pub use ot_net::Cancel;
 
+/// The air-quality service: a host of its own, asked for the PM2.5 that says
+/// whether the air is hazy (FEAT-0074, ADR-025).
+pub const AIR_ENDPOINT: &str = "https://air-quality-api.open-meteo.com/v1/air-quality";
+
 /// A coordinate rounded to two decimals — about a kilometre — which is all a
 /// forecast needs and all that is sent (`docs/06-security-and-privacy.md`).
 pub fn round_coordinate(degrees: f64) -> f64 {
@@ -59,18 +63,32 @@ pub fn round_coordinate(degrees: f64) -> f64 {
 /// can send more than that, and they are checked: a latitude past 90 is a
 /// mistake of ours, not something to put on the wire.
 pub fn request_url(base: &str, latitude: f64, longitude: f64) -> Result<String, FetchError> {
+    let (latitude, longitude) = rounded_pair(latitude, longitude)?;
+    Ok(format!(
+        "{base}?latitude={latitude:.2}&longitude={longitude:.2}&current=temperature_2m,weather_code\
+         &hourly=temperature_2m&past_hours={HISTORY_HOURS}&forecast_hours=1&timezone=GMT"
+    ))
+}
+
+/// The request URL for a place's air quality: the current PM2.5 only, in GMT
+/// (FEAT-0074, ADR-025). Rounded and checked like the forecast's.
+pub fn air_quality_url(base: &str, latitude: f64, longitude: f64) -> Result<String, FetchError> {
+    let (latitude, longitude) = rounded_pair(latitude, longitude)?;
+    Ok(format!(
+        "{base}?latitude={latitude:.2}&longitude={longitude:.2}&current=pm2_5&timezone=GMT"
+    ))
+}
+
+/// The coordinates as they go on the wire: rounded to two decimals and checked
+/// first, so no caller can send more or less than that.
+fn rounded_pair(latitude: f64, longitude: f64) -> Result<(f64, f64), FetchError> {
     if !latitude.is_finite() || !(-90.0..=90.0).contains(&latitude) {
         return Err(FetchError::BadPlace(format!("latitude {latitude}")));
     }
     if !longitude.is_finite() || !(-180.0..=180.0).contains(&longitude) {
         return Err(FetchError::BadPlace(format!("longitude {longitude}")));
     }
-    Ok(format!(
-        "{base}?latitude={:.2}&longitude={:.2}&current=temperature_2m,weather_code\
-         &hourly=temperature_2m&past_hours={HISTORY_HOURS}&forecast_hours=1&timezone=GMT",
-        round_coordinate(latitude),
-        round_coordinate(longitude),
-    ))
+    Ok((round_coordinate(latitude), round_coordinate(longitude)))
 }
 
 /// How long to wait after the `failures`-th failure in a row, or `None` when
@@ -95,6 +113,7 @@ fn build_agent(https_only: bool) -> ureq::Agent {
 pub struct Client {
     agent: ureq::Agent,
     base: String,
+    air_base: String,
 }
 
 impl Client {
@@ -104,9 +123,14 @@ impl Client {
     }
 
     fn with(base: &str, https_only: bool) -> Self {
+        Self::with_air(base, AIR_ENDPOINT, https_only)
+    }
+
+    fn with_air(base: &str, air_base: &str, https_only: bool) -> Self {
         Self {
             agent: build_agent(https_only),
             base: base.to_string(),
+            air_base: air_base.to_string(),
         }
     }
 
@@ -140,6 +164,26 @@ impl Client {
         let observation = parse(&body)?;
         // `parse` read it as JSON, so it is text.
         Ok((observation, String::from_utf8_lossy(&body).into_owned()))
+    }
+
+    /// The current PM2.5 at a place, from the air-quality service: the seventh
+    /// condition's reading (FEAT-0074, ADR-025). `Ok(None)` is an answer with no
+    /// value for this hour, which is no information rather than a failure.
+    pub fn air_quality(
+        &self,
+        latitude: f64,
+        longitude: f64,
+        cancel: &Cancel,
+    ) -> Result<Option<f64>, FetchError> {
+        let url = air_quality_url(&self.air_base, latitude, longitude)?;
+        if cancel.is_cancelled() {
+            return Err(FetchError::Cancelled);
+        }
+        let body = self.send(&url)?;
+        if cancel.is_cancelled() {
+            return Err(FetchError::Cancelled);
+        }
+        Ok(crate::air::parse(&body)?)
     }
 
     fn send(&self, url: &str) -> Result<Vec<u8>, FetchError> {
@@ -282,6 +326,27 @@ mod tests {
         );
         assert!(
             request.contains(&format!("OmniToaster/{}", env!("CARGO_PKG_VERSION"))),
+            "{request}"
+        );
+    }
+
+    #[test]
+    fn the_air_quality_reading_is_its_own_request_and_reads_the_captured_pm2_5() {
+        // FEAT-0074: Delhi's captured answer, well over the threshold.
+        const DELHI: &str =
+            include_str!("../tests/fixtures/open-meteo-air-2026-11-29/Delhi-air-quality.json");
+        let (base, requests) = serve("200 OK", DELHI.as_bytes().to_vec());
+        // The server answers any path, so the forecast base is only a placeholder.
+        let client = Client::with_air(&base, &base, false);
+        let pm = client
+            .air_quality(28.61, 77.21, &Cancel::new())
+            .expect("reads");
+        assert_eq!(pm, Some(72.6));
+        let request = requests.recv_timeout(TIMEOUT).expect("a request");
+        assert!(
+            request.starts_with(
+                "GET /v1/forecast?latitude=28.61&longitude=77.21&current=pm2_5&timezone=GMT"
+            ),
             "{request}"
         );
     }

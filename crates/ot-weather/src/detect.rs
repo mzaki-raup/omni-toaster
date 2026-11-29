@@ -22,7 +22,7 @@
 
 use jiff::{SignedDuration, Timestamp};
 
-use crate::condition::{Condition, classify};
+use crate::condition::{Condition, classify, with_air};
 use crate::observation::Observation;
 
 /// Which way a temperature moved.
@@ -119,7 +119,7 @@ impl Detector {
         self.last_at = Some(reading.at);
 
         let mut changes = Vec::new();
-        if let Some(change) = self.condition(classify(reading.code)) {
+        if let Some(change) = self.condition(with_air(classify(reading.code), reading.pm2_5)) {
             changes.push(change);
         }
         for threshold in thresholds {
@@ -204,6 +204,7 @@ mod tests {
     /// A reading at `minutes` past noon with one code and a flat temperature.
     fn reading(minutes: i64, code: u8) -> Observation {
         Observation {
+            pm2_5: None,
             at: at(minutes),
             temperature_c: 25.0,
             code,
@@ -325,6 +326,44 @@ mod tests {
     }
 
     #[test]
+    fn hazy_air_is_a_condition_change_and_fog_still_wins() {
+        // FEAT-0074: a clear code with PM2.5 over the threshold is Hazy, told once
+        // when it persists; fog wins over the same reading.
+        let mut detector = Detector::new();
+        let mut clear = reading(0, 0);
+        clear.pm2_5 = Some(10.0);
+        assert!(detector.observe(&clear, true, &[]).is_empty(), "baseline");
+        let mut hazy = reading(15, 0);
+        hazy.pm2_5 = Some(50.0);
+        assert!(
+            detector.observe(&hazy, true, &[]).is_empty(),
+            "the first sighting is only a candidate"
+        );
+        let mut hazy_again = reading(30, 0);
+        hazy_again.pm2_5 = Some(50.0);
+        assert_eq!(
+            detector.observe(&hazy_again, true, &[]),
+            [Change::Condition {
+                from: Condition::Clear,
+                to: Condition::Hazy
+            }]
+        );
+        let mut fog = reading(45, 45);
+        fog.pm2_5 = Some(80.0);
+        detector.observe(&fog, true, &[]);
+        let mut fog_again = reading(60, 45);
+        fog_again.pm2_5 = Some(80.0);
+        assert_eq!(
+            detector.observe(&fog_again, true, &[]),
+            [Change::Condition {
+                from: Condition::Hazy,
+                to: Condition::Fog
+            }],
+            "fog still wins"
+        );
+    }
+
+    #[test]
     fn an_unknown_code_is_no_information() {
         let mut detector = Detector::starting_from(Some(Condition::Clear));
         let all = feed(&mut detector, &[RAIN, 250, RAIN]);
@@ -342,6 +381,7 @@ mod tests {
     /// A reading at noon with these hourly temperatures at 3, 2, 1 and 0 hours before.
     fn with_history(now_c: f64, history: &[(i64, f64)]) -> Observation {
         Observation {
+            pm2_5: None,
             at: at(0),
             temperature_c: now_c,
             code: CLEAR,
@@ -432,6 +472,7 @@ mod tests {
         let fall = [Threshold::default_fall()];
         let mut detector = Detector::new();
         let reading_at = |minutes: i64, now_c: f64, then_c: f64| Observation {
+            pm2_5: None,
             at: at(minutes),
             temperature_c: now_c,
             code: CLEAR,
@@ -502,6 +543,7 @@ mod tests {
         let fall = [Threshold::default_fall()];
         let mut detector = Detector::starting_from(Some(Condition::Clear));
         let storm_cold = |minutes: i64| Observation {
+            pm2_5: None,
             at: at(minutes),
             temperature_c: 22.0,
             code: STORM,

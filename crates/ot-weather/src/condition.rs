@@ -2,10 +2,11 @@
 //! (FEAT-0066, `docs/specs/weather.md` §4 and §5).
 //!
 //! The service sends only numbers, so every word the user sees is ours and both
-//! languages are covered by the `weather-` keys. The classes are the six the spec
-//! names, plus [`Condition::Unknown`] for a code this app has not met: it gets a
-//! generic key, and a log line so an added code is found rather than shown as an
-//! empty toast.
+//! languages are covered by the `weather-` keys. The classes are the six a WMO
+//! code names, plus [`Condition::Hazy`] — a seventh the air-quality reading
+//! gives (FEAT-0074, ADR-025) — plus [`Condition::Unknown`] for a code this app
+//! has not met: it gets a generic key, and a log line so an added code is found
+//! rather than shown as an empty toast.
 
 /// The weather as the app tells it.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
@@ -16,19 +17,23 @@ pub enum Condition {
     Storm,
     Snow,
     Fog,
+    /// Particles in the air rather than a sky: no WMO code names it, and it is
+    /// read from the air-quality service (FEAT-0074).
+    Hazy,
     /// A code the app does not know.
     Unknown,
 }
 
 impl Condition {
-    /// The six real classes, in the order the settings list them.
-    pub const ALL: [Condition; 6] = [
+    /// The seven real classes, in the order the settings list them.
+    pub const ALL: [Condition; 7] = [
         Condition::Clear,
         Condition::Cloudy,
         Condition::Rain,
         Condition::Storm,
         Condition::Snow,
         Condition::Fog,
+        Condition::Hazy,
     ];
 
     /// The short name the settings file keeps a class under, `rain` and so on;
@@ -41,6 +46,7 @@ impl Condition {
             Condition::Storm => "storm",
             Condition::Snow => "snow",
             Condition::Fog => "fog",
+            Condition::Hazy => "hazy",
             Condition::Unknown => return None,
         })
     }
@@ -62,8 +68,23 @@ impl Condition {
             Condition::Storm => "weather-storm",
             Condition::Snow => "weather-snow",
             Condition::Fog => "weather-fog",
+            Condition::Hazy => "weather-hazy",
             Condition::Unknown => "weather-unknown",
         }
+    }
+}
+
+/// The class a reading gives: the code's own, unless the air is hazy. Fog wins,
+/// because fog is what a person standing in it sees; otherwise a PM2.5 at or
+/// over the threshold makes it [`Condition::Hazy`] whatever code came with it
+/// (`docs/specs/weather.md` §4).
+pub fn with_air(weather: Condition, pm2_5: Option<f64>) -> Condition {
+    if weather == Condition::Fog {
+        Condition::Fog
+    } else if crate::air::is_hazy(pm2_5) {
+        Condition::Hazy
+    } else {
+        weather
     }
 }
 
@@ -130,6 +151,29 @@ mod tests {
     fn every_documented_code_maps_to_its_class_and_none_is_unknown() {
         for (code, expected) in DOCUMENTED {
             assert_eq!(classify(code), expected, "code {code}");
+        }
+    }
+
+    #[test]
+    fn a_hazy_reading_is_haze_but_fog_stays_fog() {
+        // FEAT-0074: the seventh class comes from the air reading, never from a
+        // code; fog wins because a person in fog sees fog.
+        let hazy = Some(80.0);
+        assert_eq!(with_air(Condition::Clear, hazy), Condition::Hazy);
+        assert_eq!(with_air(Condition::Cloudy, hazy), Condition::Hazy);
+        assert_eq!(with_air(Condition::Rain, hazy), Condition::Hazy);
+        assert_eq!(
+            with_air(Condition::Fog, hazy),
+            Condition::Fog,
+            "fog still wins"
+        );
+        assert_eq!(with_air(Condition::Clear, Some(34.9)), Condition::Clear);
+        assert_eq!(with_air(Condition::Clear, None), Condition::Clear);
+        // A code alone never says haze.
+        for code in 0..=255u8 {
+            if classify(code) != Condition::Unknown {
+                assert_ne!(classify(code), Condition::Hazy, "code {code}");
+            }
         }
     }
 

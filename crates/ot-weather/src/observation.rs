@@ -29,6 +29,10 @@ pub struct Observation {
     /// Hourly temperatures, oldest first. An hour the service had no value for
     /// is left out.
     pub hourly: Vec<(Timestamp, f64)>,
+    /// PM2.5 in µg/m³ from the air-quality service, or `None` when it had no
+    /// reading (or the forecast's own reader, which never asks). It is the
+    /// seventh condition's only source (FEAT-0074, ADR-025).
+    pub pm2_5: Option<f64>,
 }
 
 /// Why an answer could not be read.
@@ -144,6 +148,9 @@ pub fn parse(body: &[u8]) -> Result<Observation, ParseError> {
         // `filter` above bounds it, so this cannot truncate.
         code: u8::try_from(code).unwrap_or(u8::MAX),
         hourly,
+        // The forecast says nothing about particles; the service asks the
+        // air-quality one and fills this in (FEAT-0074).
+        pm2_5: None,
     })
 }
 
