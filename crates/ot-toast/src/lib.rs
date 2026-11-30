@@ -20,6 +20,6 @@ pub use placement::{Position, StackDirection};
 pub use prefs::{Header, MonitorChoice, Prefs};
 pub use spec::{
     Action, ActionLabels, Animation, Behaviour, Content, Easing, Effect, Glass, Rgba, Shadow,
-    Shape, Style, ToastSpec,
+    Shape, Style, StyleOverride, ToastSpec,
 };
 pub use viewport::{LiveToast, Stage, ToastId, Toasts};

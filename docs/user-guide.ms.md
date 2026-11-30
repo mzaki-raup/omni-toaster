@@ -79,7 +79,10 @@ Tetapan ▸ Solat bermula dengan lokasi, kemudian sumber dan zon.
   minitnya sendiri.
 - **Azan**: setiap solat mempunyai templatnya sendiri (tajuk, mesej, aksen,
   ikon, gambar dan bunyi) dan memainkan Azan. Azan penuh dan Azan Subuh terbina
-  dalam; bunyi daripada Pustaka boleh menggantikannya.
+  dalam; bunyi daripada Pustaka boleh menggantikannya. Tandakan **Guna gaya
+  tersuai** untuk memberi toast satu solat bentuk, lebar, kelegapan, sempadan,
+  kaca, bayang atau latar belakangnya sendiri; hanya yang anda ubah menjadi milik
+  solat itu, dan yang lain terus mengikut Penampilan.
 - **Waktu hari ini** dipaparkan dengan sumbernya, dan salinan yang diambil
   dicache supaya aplikasi boleh bermula luar talian. Satu set data turut
   dibawa dalam aplikasi sebagai pilihan terakhir; labelnya menyatakan

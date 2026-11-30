@@ -52,7 +52,7 @@ bahasa:
 
 | Jenis | Fungsinya |
 |---|---|
-| **Azan** | Lima waktu solat harian, serta Syuruk, Imsak, Dhuha dan Jumaat secara pilihan, dengan tajuk, mesej, warna aksen dan gambar tersendiri bagi setiap waktu, audio bagi setiap waktu dan peringatan sebelum waktu secara pilihan; Imsak dan Dhuha terbatal sehingga dihidupkan dan menggunakan denting, bukan Azan |
+| **Azan** | Lima waktu solat harian, serta Syuruk, Imsak, Dhuha dan Jumaat secara pilihan, dengan tajuk, mesej, warna aksen dan gambar tersendiri bagi setiap waktu — serta gaya tersendiri jika anda mahu — audio bagi setiap waktu dan peringatan sebelum waktu secara pilihan; Imsak dan Dhuha terbatal sehingga dihidupkan dan menggunakan denting, bukan Azan |
 | **Perubahan cuaca** | Dipaparkan apabila keadaan berubah (cerah, berawan, berangin, hujan renyai, hujan, hujan lebat, ribut, salji, kabus, jerebu) atau suhu melepasi had, setiap keadaan dengan tajuk, mesej, ikon, gambar dan bunyinya sendiri, dipilih daripada Pustaka anda |
 | **Acara** | Peringatan sekali atau berulang, seperti dalam kalendar |
 | **Tugasan** | Tugasan dengan pencetus sebelum masanya |
@@ -351,8 +351,11 @@ Dalam bahasa Melayu: [settings-reminders-ms.png](docs/screenshots/settings-remin
 Tetapan ▸ Solat: lokasi, sumber dan zon, pemberitahuan (dengan peringatan
 sebelum setiap solat), templat bagi setiap solat — tajuk, mesej, aksen, serta
 **ikon**, **gambar** dan **bunyi** yang masing-masing dipilih daripada Pustaka anda
-(atau dimuat naik di situ juga), dengan yang terbina dalam sebagai lalai — serta
-waktu hari ini dengan sumbernya:
+(atau dimuat naik di situ juga), dengan yang terbina dalam sebagai lalai, dan
+**Guna gaya tersuai** bagi solat yang toastnya patut kelihatan berbeza: bentuk,
+jejari bucu, lebar, kelegapan, sempadan, kaca, bayang dan latar belakangnya sendiri,
+dengan hanya yang anda ubah menjadi milik solat itu dan yang lain terus mengikut
+Penampilan — serta waktu hari ini dengan sumbernya:
 
 ![Tetapan ▸ Solat dengan lokasi yang ditetapkan sendiri, zon yang dikesan dan waktu JAKIM hari ini](docs/screenshots/settings-prayer.png)
 

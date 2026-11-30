@@ -730,6 +730,94 @@ impl ToastSpec {
     }
 }
 
+/// A template's own style: only what differs from the global one
+/// (`docs/specs/toast.md` §8, FEAT-0097). `None` follows Settings ▸ Appearance,
+/// today's and whatever it is changed to later. The eight fields are the ones
+/// Appearance has a control for; the accent is the template's own field.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct StyleOverride {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shape: Option<Shape>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub radius: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub width: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opacity: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub border: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub glass: Option<Glass>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shadow: Option<Shadow>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub background: Option<Rgba>,
+}
+
+impl StyleOverride {
+    /// What `own` has that `global` does not: the override that turns one into
+    /// the other. A field the two agree on is not an override.
+    pub fn between(global: &Style, own: &Style) -> Self {
+        fn differs<T: PartialEq + Copy>(global: T, own: T) -> Option<T> {
+            (own != global).then_some(own)
+        }
+        Self {
+            shape: differs(global.shape, own.shape),
+            radius: differs(global.radius, own.radius),
+            width: differs(global.width, own.width),
+            opacity: differs(global.opacity, own.opacity),
+            border: differs(global.border, own.border),
+            glass: differs(global.glass, own.glass),
+            shadow: differs(global.shadow, own.shadow),
+            background: differs(global.background, own.background),
+        }
+    }
+
+    /// `global` with this override laid over it. Not clamped: the caller's
+    /// [`ToastSpec::clamped`] is where every limit lives.
+    #[must_use]
+    pub fn over(&self, global: Style) -> Style {
+        Style {
+            shape: self.shape.unwrap_or(global.shape),
+            radius: self.radius.unwrap_or(global.radius),
+            width: self.width.unwrap_or(global.width),
+            opacity: self.opacity.unwrap_or(global.opacity),
+            border: self.border.unwrap_or(global.border),
+            glass: self.glass.unwrap_or(global.glass),
+            shadow: self.shadow.unwrap_or(global.shadow),
+            background: self.background.unwrap_or(global.background),
+            ..global
+        }
+    }
+
+    /// Nothing overridden: the global style as it is.
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// As a template stores it, or `None` when there is nothing to store.
+    pub fn to_json(&self) -> Option<String> {
+        if self.is_empty() {
+            return None;
+        }
+        serde_json::to_string(self).ok()
+    }
+
+    /// Read what a template stored. A field this build does not know is an
+    /// error, not something to guess around; the caller decides what a toast
+    /// does without its override.
+    pub fn from_json(text: &str) -> Result<Self, serde_json::Error> {
+        // An object and nothing else: serde would also take an array, field
+        // by field in order, which nothing ever wrote.
+        let value: serde_json::Value = serde_json::from_str(text)?;
+        if !value.is_object() {
+            return Err(serde::de::Error::custom("a style is a JSON object"));
+        }
+        serde_json::from_value(value)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1083,5 +1171,79 @@ duration_secs = 900.0
             keys.len(),
             "two options share a key: {keys:?}"
         );
+    }
+
+    #[test]
+    fn a_style_override_holds_only_what_differs_and_follows_the_rest() {
+        let global = Style::default();
+        let own = Style {
+            shape: Shape::Pill,
+            background: Rgba::new(0x10, 0x40, 0x20, 0xff),
+            ..global
+        };
+        let over = StyleOverride::between(&global, &own);
+        assert_eq!(
+            over,
+            StyleOverride {
+                shape: Some(Shape::Pill),
+                background: Some(Rgba::new(0x10, 0x40, 0x20, 0xff)),
+                ..StyleOverride::default()
+            },
+            "two fields differ, so two are its own"
+        );
+        assert_eq!(over.over(global), own);
+
+        // The global style changes later: the override keeps its two fields and
+        // follows everything else, accent included.
+        let later = Style {
+            opacity: 80.0,
+            width: 420.0,
+            accent: Rgba::new(0xff, 0x00, 0x00, 0xff),
+            ..global
+        };
+        let now = over.over(later);
+        assert_eq!(now.shape, Shape::Pill);
+        assert_eq!(now.background, own.background);
+        assert_eq!(now.opacity, 80.0);
+        assert_eq!(now.width, 420.0);
+        assert_eq!(now.accent, later.accent);
+
+        // The same style is no override at all.
+        let none = StyleOverride::between(&global, &global);
+        assert!(none.is_empty());
+        assert_eq!(none.over(later), later);
+    }
+
+    #[test]
+    fn a_style_override_is_stored_as_its_own_fields_and_nothing_else() {
+        assert_eq!(StyleOverride::default().to_json(), None, "nothing to store");
+        let over = StyleOverride {
+            shape: Some(Shape::Rectangle),
+            opacity: Some(85.0),
+            glass: Some(Glass::MicaLike),
+            shadow: Some(Shadow::Off),
+            ..StyleOverride::default()
+        };
+        let text = over.to_json().expect("something to store");
+        assert_eq!(
+            text,
+            r#"{"shape":"rectangle","opacity":85.0,"glass":"mica-like","shadow":"off"}"#
+        );
+        assert_eq!(
+            StyleOverride::from_json(&text).expect("it reads back"),
+            over
+        );
+        assert_eq!(
+            StyleOverride::from_json("{}").expect("an empty object"),
+            StyleOverride::default()
+        );
+
+        // A field this build does not know is refused, and so is anything that
+        // is not an object of them.
+        assert!(StyleOverride::from_json(r#"{"shape":"pill","blur":3}"#).is_err());
+        assert!(StyleOverride::from_json(r#"{"accent":255}"#).is_err());
+        assert!(StyleOverride::from_json(r#"{"shape":"hexagon"}"#).is_err());
+        assert!(StyleOverride::from_json("[]").is_err());
+        assert!(StyleOverride::from_json("not json").is_err());
     }
 }

@@ -435,12 +435,19 @@ impl Controller {
         });
     }
 
-    /// Save what the user wrote for a prayer's template, and answer with it as
-    /// it now stands.
-    pub fn save_template(&self, prayer: String, edit: ot_store::reminders::PrayerTemplateEdit) {
+    /// Save what the user wrote for a prayer's template and its own style
+    /// (`None` is the global style, FEAT-0097), and answer with it as it now
+    /// stands.
+    pub fn save_template(
+        &self,
+        prayer: String,
+        edit: ot_store::reminders::PrayerTemplateEdit,
+        style_json: Option<String>,
+    ) {
         self.spawn("prayer-template-save", move |root, out| {
             let saved = Store::open(root).and_then(|store| {
                 store.set_prayer_template(&prayer, &edit)?;
+                store.set_prayer_style(&prayer, style_json.as_deref())?;
                 store.template_for_prayer(&prayer)
             });
             let reply = match saved {

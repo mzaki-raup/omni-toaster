@@ -146,7 +146,7 @@ pub fn prayer_spec(
         action_labels: action_labels(),
         ..ot_toast::Content::default()
     };
-    let mut spec = prefs.spec(content);
+    let mut spec = with_own_style(prefs.spec(content), template);
     // Dismiss only: an Azan is not put off.
     spec.behaviour.actions = 1;
     match stay {
@@ -170,7 +170,7 @@ pub fn prayer_spec(
 }
 
 /// The reminder ahead of a prayer: the prayer's name and "in 10 minutes", with
-/// the prayer's own picture and accent. A plain toast — it times out, plays no
+/// the prayer's own picture, accent and style. A plain toast — it times out, plays no
 /// sound and is held back by a pause, unlike the prayer itself.
 pub fn prayer_before_spec(
     prefs: &ot_toast::Prefs,
@@ -197,7 +197,7 @@ pub fn prayer_before_spec(
         action_labels: action_labels(),
         ..ot_toast::Content::default()
     };
-    let mut spec = prefs.spec(content);
+    let mut spec = with_own_style(prefs.spec(content), template);
     spec.behaviour.actions = 1;
     spec
 }
@@ -400,6 +400,28 @@ fn default_image(type_key: &str) -> Option<&'static str> {
         "reminder-appointment" => Some("@builtin/meeting"),
         "reminder-event" => Some("@builtin/training"),
         _ => None,
+    }
+}
+
+/// The template's own style laid over the global one, and the result clamped
+/// (`docs/specs/toast.md` §8, FEAT-0097). A style that cannot be read is no
+/// override, said in the log: a damaged row must never stop a prayer's toast.
+fn with_own_style(
+    mut spec: ot_toast::ToastSpec,
+    template: Option<&Template>,
+) -> ot_toast::ToastSpec {
+    let Some(text) = template.and_then(|t| t.style_json.as_deref()) else {
+        return spec;
+    };
+    match ot_toast::StyleOverride::from_json(text) {
+        Ok(own) => {
+            spec.style = own.over(spec.style);
+            spec.clamped()
+        }
+        Err(error) => {
+            tracing::warn!(%error, "a template's style could not be read; the global style is used");
+            spec
+        }
     }
 }
 
@@ -856,6 +878,92 @@ mod tests {
         // Without a chosen icon the app's own shows, as before.
         let plain = prayer_spec(&prefs, "fajr", None, None, None, None);
         assert_eq!(plain.content.icon, None);
+    }
+
+    #[test]
+    fn a_prayers_own_style_lies_over_the_global_one_and_follows_the_rest() {
+        // FEAT-0097: the template keeps only what differs from the global style.
+        let _turn = LANGUAGE.lock().unwrap_or_else(|e| e.into_inner());
+        let own = ot_toast::StyleOverride {
+            shape: Some(ot_toast::Shape::Pill),
+            background: Some(ot_toast::Rgba::new(0x10, 0x40, 0x20, 0xff)),
+            ..ot_toast::StyleOverride::default()
+        };
+        let styled = Template {
+            style_json: own.to_json(),
+            ..prayer_template(None, None, None)
+        };
+        let unstyled = prayer_template(None, None, None);
+        for language in [Language::English, Language::Malay] {
+            in_language(language);
+            let mut prefs = ot_toast::Prefs::default();
+            let fire = prayer_spec(&prefs, "fajr", Some(&styled), None, Some("Kuching"), None);
+            let preview = prayer_spec(&prefs, "fajr", Some(&styled), None, Some("Kuching"), None);
+            assert_eq!(fire, preview, "one function, so one toast: {language:?}");
+            let plain = prayer_spec(&prefs, "fajr", Some(&unstyled), None, Some("Kuching"), None);
+            assert_eq!(plain.style, prefs.style, "no style of its own: the global");
+            // The words, the picture and the behaviour are the same toast's; of
+            // the style, exactly the two overridden fields differ.
+            assert_eq!(
+                ot_toast::ToastSpec {
+                    style: plain.style,
+                    ..fire.clone()
+                },
+                plain
+            );
+            assert_eq!(
+                ot_toast::StyleOverride::between(&plain.style, &fire.style),
+                own
+            );
+            // The reminder ahead of the prayer wears the prayer's style.
+            let before = prayer_before_spec(&prefs, "fajr", 10, Some(&styled), None, None);
+            assert_eq!(before.style, fire.style);
+
+            // The global style changes afterwards: the prayer keeps its own two
+            // fields and follows the rest.
+            prefs.style.opacity = 80.0;
+            prefs.style.width = 420.0;
+            prefs.style.shape = ot_toast::Shape::Rectangle;
+            let later = prayer_spec(&prefs, "fajr", Some(&styled), None, None, None);
+            assert_eq!(later.style.shape, ot_toast::Shape::Pill);
+            assert_eq!(later.style.background, fire.style.background);
+            assert_eq!(later.style.opacity, 80.0);
+            assert_eq!(later.style.width, 420.0);
+            assert_eq!(later.clone().clamped(), later, "already within its limits");
+        }
+    }
+
+    #[test]
+    fn a_style_out_of_range_is_clamped_and_one_that_cannot_be_read_is_the_global_style() {
+        let prefs = ot_toast::Prefs::default();
+        let with = |style: &str| Template {
+            style_json: Some(style.to_owned()),
+            ..prayer_template(None, None, None)
+        };
+        let wild = prayer_spec(
+            &prefs,
+            "fajr",
+            Some(&with(r#"{"width":5000.0,"opacity":10.0}"#)),
+            None,
+            None,
+            None,
+        );
+        assert_eq!(wild.style.width, ot_toast::spec::WIDTH.max);
+        assert_eq!(wild.style.opacity, ot_toast::spec::OPACITY.min);
+        assert!(wild.behaviour.persistent, "still a prayer's toast");
+        assert_eq!(
+            wild.behaviour.duration_secs,
+            ot_toast::spec::PERSISTENT_CAP_SECS
+        );
+
+        let global = prayer_spec(&prefs, "fajr", None, None, None, None);
+        for unreadable in ["not json", "[]", r#"{"blur":3}"#, r#"{"shape":"hexagon"}"#] {
+            assert_eq!(
+                prayer_spec(&prefs, "fajr", Some(&with(unreadable)), None, None, None),
+                global,
+                "{unreadable} is no override, and the toast still shows"
+            );
+        }
     }
 
     #[test]

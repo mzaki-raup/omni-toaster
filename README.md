@@ -47,7 +47,7 @@ header icon, image, accent colour, sound and style overrides — in both languag
 
 | Type | What it does |
 |---|---|
-| **Azan prayer** | The five daily prayers, plus optional Syuruk, Imsak, Dhuha and Jumu'ah, with a title, message, accent and picture of their own for each prayer, per-prayer audio and an optional pre-prayer reminder; Imsak and Dhuha are off until switched on and use the chime, not the Azan |
+| **Azan prayer** | The five daily prayers, plus optional Syuruk, Imsak, Dhuha and Jumu'ah, with a title, message, accent and picture of their own for each prayer — and a style of its own if you want one — per-prayer audio and an optional pre-prayer reminder; Imsak and Dhuha are off until switched on and use the chime, not the Azan |
 | **Weather change** | Fires on a condition change (clear, cloudy, windy, drizzle, rain, downpour, storm, snow, fog, hazy) or a temperature threshold, each condition with its own title, message, icon, picture and sound, chosen from your Libraries |
 | **Event** | A one-off or recurring calendar-style reminder |
 | **Task** | A to-do with an offset-before trigger |
@@ -321,8 +321,11 @@ In Bahasa Melayu: [settings-reminders-ms.png](docs/screenshots/settings-reminder
 Settings ▸ Prayer: the place, the source and zone, the notifications (with the
 reminder ahead of each prayer), a template for each prayer — its title, message,
 accent, and an **icon**, a **picture** and a **sound** each chosen from your Libraries
-(or uploaded on the spot), with the built-in ones as the default — and today's times
-with where they came from:
+(or uploaded on the spot), with the built-in ones as the default, and **Use a
+custom style** for a prayer whose toast should look different: its own shape, corner
+radius, width, opacity, border, glass, shadow and background, where only what you
+change is the prayer's own and the rest keeps following Appearance — and today's
+times with where they came from:
 
 ![Settings ▸ Prayer with a place set by hand, the detected zone and today's JAKIM times](docs/screenshots/settings-prayer.png)
 

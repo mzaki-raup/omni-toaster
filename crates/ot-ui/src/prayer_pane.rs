@@ -160,6 +160,10 @@ struct TemplateEdit {
     sound_mode: SoundMode,
     /// The imported clip's path under the data folder.
     sound_file: Option<String>,
+    /// Whether the prayer has a style of its own, and what of it differs from
+    /// the global style (FEAT-0097). Unticked, nothing of `style` is saved.
+    own_style: bool,
+    style: ot_toast::StyleOverride,
 }
 
 /// Which sound a prayer plays.
@@ -320,6 +324,13 @@ impl State {
             sound_file: Some(
                 "assets/0123456789abcdef0123456789abcdef0123456789abcdef.mp3".to_string(),
             ),
+            // Its own style, so the style rows are laid out too: a rounded
+            // shape shows the hint under Glass and the one under Shadow.
+            own_style: true,
+            style: ot_toast::StyleOverride {
+                shape: Some(ot_toast::Shape::Pill),
+                ..ot_toast::StyleOverride::default()
+            },
         };
         state.template_saved = true;
         state.day = Day::Times;
@@ -471,6 +482,13 @@ impl State {
             Reply::Template { prayer, template } => {
                 if prayer == TEMPLATES[self.template_prayer].0 {
                     let template = template.unwrap_or_default();
+                    // A style that cannot be read is the global style here, as
+                    // it is on the toast, which says so in the log.
+                    let style = template
+                        .style_json
+                        .as_deref()
+                        .and_then(|text| ot_toast::StyleOverride::from_json(text).ok())
+                        .unwrap_or_default();
                     self.edit = TemplateEdit {
                         title: template.custom_title.unwrap_or_default(),
                         message: template.custom_body.unwrap_or_default(),
@@ -484,6 +502,8 @@ impl State {
                         icon: template.icon,
                         sound_mode: SoundMode::parse(template.sound_mode.as_deref(), &prayer),
                         sound_file: template.sound,
+                        own_style: !style.is_empty(),
+                        style,
                     };
                 }
             }
@@ -645,6 +665,7 @@ pub fn show(
     state: &mut State,
     prayer_settings: &mut PrayerSettings,
     location_settings: &mut LocationSettings,
+    prefs: &ot_toast::Prefs,
     pictures: &[PictureChoice],
     sounds: &[SoundChoice],
     tokens: Tokens,
@@ -677,7 +698,16 @@ pub fn show(
     rule(ui);
     notification_block(ui, columns, prayer_settings, tokens, &mut outcome);
     rule(ui);
-    template_block(ui, columns, state, pictures, sounds, tokens, &mut outcome);
+    template_block(
+        ui,
+        columns,
+        state,
+        prefs,
+        pictures,
+        sounds,
+        tokens,
+        &mut outcome,
+    );
     rule(ui);
     today_block(ui, state, tokens);
     outcome
@@ -1315,10 +1345,15 @@ pub(crate) fn sound_entries(sounds: &[SoundChoice]) -> Vec<Choice> {
         .collect()
 }
 
+#[allow(
+    clippy::too_many_arguments,
+    reason = "one pane block, each argument a distinct input"
+)]
 fn template_block(
     ui: &mut egui::Ui,
     columns: Columns,
     state: &mut State,
+    prefs: &ot_toast::Prefs,
     pictures: &[PictureChoice],
     sounds: &[SoundChoice],
     tokens: Tokens,
@@ -1504,6 +1539,30 @@ fn template_block(
     });
     ui.add_space(layout::ROW_GAP);
 
+    // The style: the global one, or the prayer's own. Appearance's own rows edit
+    // it, starting from the global style, and only what then differs from the
+    // global style is kept — the rest goes on following it (FEAT-0097).
+    wrapped_checkbox(
+        ui,
+        columns.label,
+        &mut state.edit.own_style,
+        &ot_i18n::text("prayer-template-style-use"),
+    );
+    ui.add_space(layout::ROW_GAP);
+    if state.edit.own_style {
+        let mut style = state.edit.style.over(prefs.style);
+        if crate::appearance::style_rows(ui, columns, &mut style, tokens, "template-style", false) {
+            state.edit.style = ot_toast::StyleOverride::between(&prefs.style, &style);
+        }
+        layout::field_hint(
+            ui,
+            columns,
+            &ot_i18n::text("prayer-template-style-hint"),
+            tokens.text_dim,
+        );
+        ui.add_space(layout::ROW_GAP);
+    }
+
     // Save, restore, preview.
     let template = |state: &State| ot_store::reminders::Template {
         prayer_key: Some(prayer.to_owned()),
@@ -1514,6 +1573,11 @@ fn template_block(
         icon: state.edit.icon.clone(),
         sound_mode: Some(state.edit.sound_mode.as_str().to_owned()),
         sound: state.edit.sound_file.clone(),
+        style_json: state
+            .edit
+            .own_style
+            .then(|| state.edit.style.to_json())
+            .flatten(),
         ..Default::default()
     };
     let save = |state: &mut State| {
@@ -1553,6 +1617,7 @@ fn template_block(
                     .and_then(|path| std::path::Path::new(path).file_stem())
                     .map(|stem| stem.to_string_lossy().into_owned()),
             },
+            saved.style_json,
         );
         state.template_saved = true;
     };
@@ -1837,5 +1902,37 @@ mod tests {
         assert_eq!(SoundMode::parse(Some("file"), "asr"), SoundMode::File);
         // A mode this build does not know is the quiet chime, as `clip_for` plays.
         assert_eq!(SoundMode::parse(Some("garbage"), "asr"), SoundMode::Chime);
+    }
+
+    #[test]
+    fn a_saved_style_opens_ticked_with_its_fields_and_an_unreadable_one_opens_unticked() {
+        // FEAT-0097.
+        let dir = tempfile::tempdir().expect("a folder");
+        let mut state = State::new_idle(dir.path());
+        let load = |state: &mut State, style: Option<&str>| {
+            state.apply(Reply::Template {
+                prayer: "fajr".to_owned(),
+                template: Some(ot_store::reminders::Template {
+                    prayer_key: Some("fajr".to_owned()),
+                    style_json: style.map(str::to_owned),
+                    ..Default::default()
+                }),
+            });
+        };
+        load(&mut state, Some(r#"{"shape":"pill","width":420.0}"#));
+        assert!(state.edit.own_style);
+        assert_eq!(
+            state.edit.style,
+            ot_toast::StyleOverride {
+                shape: Some(ot_toast::Shape::Pill),
+                width: Some(420.0),
+                ..ot_toast::StyleOverride::default()
+            }
+        );
+        for none in [None, Some("not json"), Some(r#"{"blur":3}"#)] {
+            load(&mut state, none);
+            assert!(!state.edit.own_style, "{none:?} is the global style");
+            assert!(state.edit.style.is_empty());
+        }
     }
 }

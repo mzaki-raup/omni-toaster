@@ -346,6 +346,10 @@ pub struct Template {
     pub sound_mode: Option<String>,
     /// The imported clip for `file`, as a relative path under the data folder.
     pub sound: Option<String>,
+    /// A prayer template's own style: JSON holding only the fields that differ
+    /// from the global style, read by `ot_toast::StyleOverride` (FEAT-0097).
+    /// `None` is the global style.
+    pub style_json: Option<String>,
 }
 
 /// An instant as the database stores it.
@@ -732,7 +736,7 @@ impl Store {
         Ok(self
             .conn
             .query_row(
-                "SELECT c.id, c.type_key, c.custom_title, c.custom_body, c.accent_color,                  a.relative_path, c.prayer_key, c.sound_mode, s.relative_path, c.weather_key, i.relative_path FROM category c LEFT JOIN asset a ON a.sha256 = c.image_id                  LEFT JOIN asset s ON s.sha256 = c.sound_id LEFT JOIN asset i ON i.sha256 = c.icon_id WHERE c.id = ?1",
+                "SELECT c.id, c.type_key, c.custom_title, c.custom_body, c.accent_color,                  a.relative_path, c.prayer_key, c.sound_mode, s.relative_path, c.weather_key, i.relative_path, c.style_json FROM category c LEFT JOIN asset a ON a.sha256 = c.image_id                  LEFT JOIN asset s ON s.sha256 = c.sound_id LEFT JOIN asset i ON i.sha256 = c.icon_id WHERE c.id = ?1",
                 params![id],
                 |row| {
                     Ok(Template {
@@ -747,6 +751,7 @@ impl Store {
                         sound: row.get(8)?,
                         weather_key: row.get(9)?,
                         icon: row.get(10)?,
+                        style_json: row.get(11)?,
                     })
                 },
             )
@@ -801,6 +806,21 @@ impl Store {
                 edit.sound,
                 edit.icon
             ],
+        )?;
+        Ok(changed == 1)
+    }
+
+    /// Save a prayer template's own style (FEAT-0097): the JSON of the fields
+    /// that differ from the global style, or `None` for the global style. The
+    /// column is migration 001's. Returns whether the prayer has a template.
+    pub fn set_prayer_style(
+        &self,
+        prayer: &str,
+        style_json: Option<&str>,
+    ) -> Result<bool, StoreError> {
+        let changed = self.conn.execute(
+            "UPDATE category SET style_json = ?2 WHERE prayer_key = ?1",
+            params![prayer, style_json],
         )?;
         Ok(changed == 1)
     }
@@ -1634,6 +1654,51 @@ mod tests {
         assert_eq!(saved.icon.as_deref(), Some("assets/storm.png"));
         assert_eq!(saved.sound_mode.as_deref(), Some("file"));
         assert_eq!(saved.sound.as_deref(), Some("assets/thunder.wav"));
+    }
+
+    #[test]
+    fn a_prayers_own_style_is_kept_as_written_beside_its_text_and_cleared_by_none() {
+        let store = Store::open_in_memory().expect("opens");
+        let style = |prayer: &str| {
+            store
+                .template_for_prayer(prayer)
+                .expect("reads")
+                .expect("there")
+                .style_json
+        };
+        assert_eq!(style("fajr"), None, "the global style until one is saved");
+
+        let own = r#"{"shape":"pill","opacity":85.0}"#;
+        assert!(store.set_prayer_style("fajr", Some(own)).expect("saved"));
+        assert_eq!(style("fajr").as_deref(), Some(own), "exactly as written");
+        assert_eq!(style("dhuhr"), None, "another prayer is untouched");
+
+        // Saving the template's text does not touch its style, and the text
+        // survives a change of style.
+        let written = PrayerTemplateEdit {
+            title: Some("Masuk Subuh".to_owned()),
+            body: None,
+            accent: None,
+            image: None,
+            icon: None,
+            authored_lang: "ms-MY",
+            sound_mode: None,
+            sound: None,
+        };
+        assert!(store.set_prayer_template("fajr", &written).expect("saved"));
+        assert_eq!(style("fajr").as_deref(), Some(own));
+        assert!(store.set_prayer_style("fajr", None).expect("cleared"));
+        assert_eq!(style("fajr"), None, "back to the global style");
+        let fajr = store
+            .template_for_prayer("fajr")
+            .expect("reads")
+            .expect("there");
+        assert_eq!(fajr.custom_title.as_deref(), Some("Masuk Subuh"));
+
+        assert!(
+            !store.set_prayer_style("bogus", Some(own)).expect("runs"),
+            "no such prayer, so nothing was written"
+        );
     }
 
     #[test]

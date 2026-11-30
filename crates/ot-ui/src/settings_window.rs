@@ -1473,6 +1473,7 @@ impl SettingsWindow {
                     &mut self.prayer,
                     &mut self.settings.prayer,
                     &mut self.settings.location,
+                    &self.prefs,
                     &pictures,
                     &sounds,
                     tokens,
