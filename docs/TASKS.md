@@ -126,7 +126,7 @@ Refs: BUG-0003
 
 ```
 Version : v0.5.1
-Features : FEAT-0097
+Features : FEAT-0098
 Bugs : BUG-0022
 Change Request : CR-0010
 ```
@@ -1970,6 +1970,20 @@ of it, then 0004, 0005 and 0006 in any order.
 ---
 
 ## Backlog
+
+### FEAT-0097 · A prayer's toast can have a style of its own
+- **State:** Pending · **Spec:** docs/11-prayer-and-azan.md §9 · docs/specs/toast.md §8 · **Phase:** 5
+- **Source:** the owner, 2026-12-01, after the checklist's "Per-prayer templates" row was found to say **Not built** with no item behind it
+- **Depends on:** FEAT-0059
+- [ ] Spec first: `docs/11-prayer-and-azan.md` §9 and `docs/specs/toast.md` §8 name the style fields a prayer's template may override — shape, corner radius, width and height, background and its gradient, opacity, border, shadow and glass — and say that a field not overridden follows Settings ▸ Appearance, that the accent stays the template's own field, and that position and monitor stay global (§7); `docs/05-data-model-and-storage.md` says what `category.style_json` holds
+- [ ] Store: the prayer template reads and writes `category.style_json` as a partial style holding only the overridden fields, unknown fields refused, and a value that does not parse read as "no override" with a logged warning; no migration, the column is migration 001's
+- [ ] `reminder_toast::prayer_spec` lays the template's overrides over the global style before the spec is clamped, so the fire and the editor's Preview Toast cannot disagree
+- [ ] Settings ▸ Prayer ▸ Prayer Templates: a Style section for the chosen prayer — Use the Global Style (the default) or its own — built from Settings ▸ Appearance's own style controls, reused and not copied; every string a key in both locale files
+- [ ] Test: a partial style round-trips through the store; `prayer_spec` with an override differs from the global style in the overridden fields only and follows a later change to the rest; clearing the override gives the global style back; the layout test covers the Style section with the longest Malay strings; a snapshot of a prayer toast with its own style in both languages
+- [ ] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test
+- [ ] App: `--data-dir ./tmp-data` — in Settings ▸ Prayer give Fajr its own shape and background, Save Template and Preview Toast, then fire a planted Fajr: the preview and the real toast are identical, and another prayer's toast keeps the global style; change the global opacity in Appearance and see Fajr follow it while keeping its own shape and background; choose Use the Global Style and see Fajr's toast match the rest; in English and Malay, Dark and Light, and the narrow window
+- [ ] Docs: spec · README + README.ms (the feature text, and the Prayer pane's screenshot if the pane changes) · CHANGELOG · CHECKLIST (the "Per-prayer templates" row's **Not built** note) · GOTCHAS
+- **Notes:** FEAT-0059 built a prayer's title, message, accent and picture and ticked its template box with the style recorded as not built; `docs/specs/toast.md` §8 says the same in its "As built for the prayers" paragraph, which this item replaces. `category.style_json` exists since migration 001 and no code reads it. **Assumed, for the owner to narrow in the spec step:** "style" means the fields of `ot_toast::Style` other than the accent. **Out of scope:** a style override for a weather condition's template and for a reminder type's, which `docs/specs/toast.md` §8 promises in the same sentence and which are equally unbuilt, and `category.animation_json`, which nothing reads either — each wants an item of its own if it is wanted.
 
 ### CR-0001 · The product is "OmniToaster", one word, everywhere a user sees it
 - **State:** Completed · **Spec:** docs/01-vision-and-scope.md · **Phase:** 0
