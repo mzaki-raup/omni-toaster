@@ -444,7 +444,9 @@ times and is shown in Settings ▸ Prayer, not on the toast.
 Settings ▸ Appearance's own style controls — shape, corner radius, width, opacity,
 border, glass, shadow and background — starting from the global style. What the user
 changes there is the prayer's own; what is left the same as the global style is not
-stored and keeps following it. `ot_toast::StyleOverride` holds the difference,
+stored and keeps following it; editing one field never drops another that is
+already the prayer's own (`StyleOverride::edited` looks only at what the edit
+changed). `ot_toast::StyleOverride` holds the difference,
 `reminder_toast::prayer_spec` and `prayer_before_spec` lay it over the global style
 and clamp the result, and the Preview comes through the same function, so a style the
 preview cannot show does not exist. Height, the gradient and the border colour have no

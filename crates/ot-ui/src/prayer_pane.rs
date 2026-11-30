@@ -1540,8 +1540,9 @@ fn template_block(
     ui.add_space(layout::ROW_GAP);
 
     // The style: the global one, or the prayer's own. Appearance's own rows edit
-    // it, starting from the global style, and only what then differs from the
-    // global style is kept — the rest goes on following it (FEAT-0097).
+    // it, starting from the global style; a row the user changes becomes the
+    // prayer's own where it differs from the global style, and the rest goes on
+    // following it (FEAT-0097).
     wrapped_checkbox(
         ui,
         columns.label,
@@ -1550,9 +1551,10 @@ fn template_block(
     );
     ui.add_space(layout::ROW_GAP);
     if state.edit.own_style {
-        let mut style = state.edit.style.over(prefs.style);
+        let before = state.edit.style.over(prefs.style);
+        let mut style = before;
         if crate::appearance::style_rows(ui, columns, &mut style, tokens, "template-style", false) {
-            state.edit.style = ot_toast::StyleOverride::between(&prefs.style, &style);
+            state.edit.style = state.edit.style.edited(&prefs.style, &before, &style);
         }
         layout::field_hint(
             ui,

@@ -912,7 +912,7 @@ mod tests {
                 plain
             );
             assert_eq!(
-                ot_toast::StyleOverride::between(&plain.style, &fire.style),
+                ot_toast::StyleOverride::default().edited(&plain.style, &plain.style, &fire.style),
                 own
             );
             // The reminder ahead of the prayer wears the prayer's style.

@@ -348,7 +348,10 @@ publishes Dhuhr, Asar, Maghrib and Isha one to three minutes after the calculati
   Appearance sets for every toast, drawn in Settings ▸ Prayer ▸ Prayer Templates
   by the same controls. Only what **differs** from the global style is the
   prayer's own; anything left the same as Settings ▸ Appearance keeps following
-  it, including after the global style changes later. The accent stays the
+  it, including after the global style changes later. A field that is already
+  the prayer's own stays so while another is edited, even on a day it happens
+  to equal the global style; it follows again only when the user sets it back
+  to the global value. The accent stays the
   template's own field, and the header switches, the position, the monitor and
   the animation stay global ([specs/toast.md](specs/toast.md) §7, §8). The
   reminder ahead of a prayer wears the prayer's style, as it wears its picture

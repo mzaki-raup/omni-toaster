@@ -756,21 +756,39 @@ pub struct StyleOverride {
 }
 
 impl StyleOverride {
-    /// What `own` has that `global` does not: the override that turns one into
-    /// the other. A field the two agree on is not an override.
-    pub fn between(global: &Style, own: &Style) -> Self {
-        fn differs<T: PartialEq + Copy>(global: T, own: T) -> Option<T> {
-            (own != global).then_some(own)
+    /// This override after an edit took the style from `before` to `after`.
+    /// A field the edit changed is the template's own if it now differs from
+    /// `global`, and follows it if it was set back to the same. A field the
+    /// edit left alone stays as it was, so an override that happens to equal
+    /// the global style today is not dropped by editing another field.
+    #[must_use]
+    pub fn edited(&self, global: &Style, before: &Style, after: &Style) -> Self {
+        fn field<T: PartialEq + Copy>(
+            kept: Option<T>,
+            global: T,
+            before: T,
+            after: T,
+        ) -> Option<T> {
+            if after == before {
+                kept
+            } else {
+                (after != global).then_some(after)
+            }
         }
         Self {
-            shape: differs(global.shape, own.shape),
-            radius: differs(global.radius, own.radius),
-            width: differs(global.width, own.width),
-            opacity: differs(global.opacity, own.opacity),
-            border: differs(global.border, own.border),
-            glass: differs(global.glass, own.glass),
-            shadow: differs(global.shadow, own.shadow),
-            background: differs(global.background, own.background),
+            shape: field(self.shape, global.shape, before.shape, after.shape),
+            radius: field(self.radius, global.radius, before.radius, after.radius),
+            width: field(self.width, global.width, before.width, after.width),
+            opacity: field(self.opacity, global.opacity, before.opacity, after.opacity),
+            border: field(self.border, global.border, before.border, after.border),
+            glass: field(self.glass, global.glass, before.glass, after.glass),
+            shadow: field(self.shadow, global.shadow, before.shadow, after.shadow),
+            background: field(
+                self.background,
+                global.background,
+                before.background,
+                after.background,
+            ),
         }
     }
 
@@ -1181,7 +1199,8 @@ duration_secs = 900.0
             background: Rgba::new(0x10, 0x40, 0x20, 0xff),
             ..global
         };
-        let over = StyleOverride::between(&global, &own);
+        // Edited from the global style, in an editor that had nothing of its own.
+        let over = StyleOverride::default().edited(&global, &global, &own);
         assert_eq!(
             over,
             StyleOverride {
@@ -1208,10 +1227,49 @@ duration_secs = 900.0
         assert_eq!(now.width, 420.0);
         assert_eq!(now.accent, later.accent);
 
-        // The same style is no override at all.
-        let none = StyleOverride::between(&global, &global);
+        // An edit that changes nothing is no override at all.
+        let none = StyleOverride::default().edited(&global, &global, &global);
         assert!(none.is_empty());
         assert_eq!(none.over(later), later);
+    }
+
+    #[test]
+    fn editing_one_field_keeps_an_override_that_equals_the_global_style_today() {
+        // The prayer is a pill; then Appearance is made a pill too.
+        let saved = StyleOverride {
+            shape: Some(Shape::Pill),
+            ..StyleOverride::default()
+        };
+        let global = Style {
+            shape: Shape::Pill,
+            ..Style::default()
+        };
+        let before = saved.over(global);
+        // Only the width is moved in the editor.
+        let after = Style {
+            width: 420.0,
+            ..before
+        };
+        let edited = saved.edited(&global, &before, &after);
+        assert_eq!(
+            edited,
+            StyleOverride {
+                shape: Some(Shape::Pill),
+                width: Some(420.0),
+                ..StyleOverride::default()
+            },
+            "the shape was not touched, so it is still the prayer's own"
+        );
+        // Appearance goes back to a rounded rectangle: the prayer stays a pill.
+        assert_eq!(edited.over(Style::default()).shape, Shape::Pill);
+
+        // A field set back to the global value follows it again.
+        let back = Style {
+            width: global.width,
+            ..after
+        };
+        let followed = edited.edited(&global, &after, &back);
+        assert_eq!(followed, saved, "the width follows; the shape is untouched");
     }
 
     #[test]
