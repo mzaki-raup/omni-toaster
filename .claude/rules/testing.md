@@ -108,8 +108,8 @@ does not.
   is.
 - Never claim the running-app check from a passing test suite.
 
-Release-planner tests are Pester 5, once `scripts/tests` exists — it does not
-yet, so this step is simply not run until the release scripts get their tests:
+Release-planner tests are Pester 5, in `scripts/tests`. Run them when a release
+script changes; CI runs them on every branch push:
 
 ```bash
 pwsh -c 'Invoke-Pester scripts/tests'

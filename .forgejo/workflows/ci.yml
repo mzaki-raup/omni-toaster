@@ -67,13 +67,6 @@ jobs:
       - name: Release script tests (Pester)
         run: |
           $ErrorActionPreference = "Stop"
-          # scripts/tests/ does not exist until FEAT-0009 writes it. Without
-          # this guard the step throws on the very first branch push and the
-          # mandated branch -> CI green -> merge flow can never start.
-          if (-not (Test-Path scripts/tests)) {
-            Write-Host "scripts/tests/ does not exist yet (FEAT-0009); skipping."
-            exit 0
-          }
           if (-not (Get-Module -ListAvailable Pester | Where-Object { $_.Version -ge [version]"5.5" })) {
             try {
               Install-Module Pester -MinimumVersion 5.5 -Scope CurrentUser -Force -SkipPublisherCheck

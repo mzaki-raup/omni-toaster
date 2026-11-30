@@ -119,6 +119,14 @@ pretended away. That is the decided path, not a one-off exception.
 7. Conflict-marker grep over the tracked text files
 8. Release build, then `--version` and `--self-test` on the built exe
 
+Before the cargo steps the job runs the release scripts' Pester tests,
+`scripts/tests/` (FEAT-0009): the planner is run against throwaway git
+repositories, one per case. Locally:
+
+```bash
+pwsh -c 'Invoke-Pester scripts/tests'
+```
+
 Until Phase 0 creates the workspace, the cargo steps are skipped by a
 `has_cargo` guard and the job passes after checking that the scripts parse.
 
@@ -182,6 +190,10 @@ since the previous tag:
 Taken from `$MinorTypes`, `$PatchTypes` and `$NoReleaseTypes` in
 `scripts/next-release.ps1`, which is the implementation. An earlier version of
 this table had `refactor:` and `build:` as patch bumps, which was simply wrong.
+`scripts/tests/next-release.Tests.ps1` now holds the script to this table: every
+type's bump, a documentation-only push planning nothing, the plain-verb
+fallback, the `release:` trailer, the notes' sections, the beta channel and
+`-Republish`.
 
 **The type decides whether a change is published *and* whether anyone is told
 about it.** A no-release type is skipped entirely: no bump, and no line in the
@@ -210,7 +222,7 @@ name ([ADR-010](08-decisions.md), [specs/updater.md](specs/updater.md)):
 | Asset | Is |
 |---|---|
 | `OmniToaster.exe` | The bare executable, what the updater downloads and stages |
-| `OmniToaster-<version>-windows-x64.zip` | Manual update: exe + `README.txt` + `LICENSE` + notes, and `THIRD_PARTY_NOTICES.md` once that file exists — the packaging script copies it only if present, and the workspace has no third-party dependencies yet |
+| `OmniToaster-<version>-windows-x64.zip` | Manual update: exe + `README.txt` + `LICENSE` + `THIRD_PARTY_NOTICES.md` + notes. The packaging script refuses to build the zip without the notices |
 | `manifest.json` | Schema, product, version, channel, tag, `notes_url`, `min_supported_version`, `data_schema`, and each asset with its size and SHA-256 |
 | `manifest.json.minisig` | The minisign (Ed25519) signature over `manifest.json` — the trust anchor, checked before the manifest is believed |
 | `SHA256SUMS.txt` | Checksums in `sha256sum -c` layout, for manual verification |
@@ -221,6 +233,17 @@ in the app; `keys/README.md` covers generation, the `OT_MINISIGN_KEY` forge
 secret and rotation. `scripts/build-and-package.ps1` produces this set and
 fails if any member is missing; `scripts/verify-release.ps1` re-checks it
 against a published release.
+
+`THIRD_PARTY_NOTICES.md` in the zip is generated, never written by hand:
+`scripts/make-notices.ps1` runs cargo-about with `about.toml` and `about.hbs`
+and writes each licence's text with the crates under it. It covers what is
+linked into the exe — the Windows target, without build-script and test
+dependencies and without the workspace's own crates — and accepts the same
+licences `deny.toml` allows. Run it whenever `Cargo.lock` changes and commit the
+result with that change; `-Check` fails if the committed file is out of date.
+CI does not run `-Check` (the runner would need cargo-about), so a stale file is
+caught only by running it. The bundled pictures, sounds and the JAKIM data are
+not crates and are not in it; their record is `assets/README.md`.
 
 A release that lacks them reads to the app as "no installable release" and
 users stay where they are. **Renaming an asset is a breaking change** and needs
