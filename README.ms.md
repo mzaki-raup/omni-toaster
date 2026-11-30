@@ -353,6 +353,23 @@ Dalam bahasa Melayu, tanpa rangkaian dan tanpa cache, jadi waktunya dikira dan
 labelnya menyatakan demikian:
 [settings-prayer-ms.png](docs/screenshots/settings-prayer-ms.png).
 
+Tetapan ▸ Cuaca: suisnya, lokasi cuaca itu sendiri (bermula sebagai lokasi waktu
+solat dan tidak lagi mengikutinya), kekerapan semakan, bacaan semasa, serta kelas
+keadaan yang diberitahu apabila berubah:
+
+![Tetapan ▸ Cuaca tanpa lokasi lagi, jadi pemberitahuannya mati](docs/screenshots/settings-weather-ms.png)
+
+Dalam bahasa Inggeris: [settings-weather.png](docs/screenshots/settings-weather.png).
+
+Tetapan ▸ Pengumuman: masa yang disebut dengan kuat — suisnya, jadual, pilihan
+12/24 jam, sama ada tarikh disebut juga, suara yang ada pada Windows untuk bahasa
+aplikasi (dengan apa yang akan dilakukan bila tiada), Sebut Sekarang, pilihan
+denting, dan waktu senyap yang menahan toast biasa serta suara:
+
+![Tetapan ▸ Pengumuman dengan suara yang ditemui Windows dan waktu senyap di bawah](docs/screenshots/settings-announcements-ms.png)
+
+Dalam bahasa Inggeris: [settings-announcements.png](docs/screenshots/settings-announcements.png).
+
 Tetapan ▸ Kemas Kini: versi yang sedang berjalan, laman web tempat salinan ini
 mendapat kemas kini (GitHub atau git.zacx.net, ditentukan oleh tempat ia dibina
 dan dimuat turun; dipaparkan, tidak boleh disunting), Semak kemas kini hidup atau
@@ -366,8 +383,8 @@ jika yang baharu tidak bermula:
 
 Dalam bahasa Inggeris: [settings-updates.png](docs/screenshots/settings-updates.png).
 
-Yang selebihnya **belum ditangkap** — skrinnya belum wujud. Tempatnya telah dikhaskan
-dan prosedur tangkapannya ditulis dalam
+Dua ini **belum ditangkap**. Tempatnya telah dikhaskan dan prosedur tangkapannya
+ditulis dalam
 [docs/screenshots/README.md](docs/screenshots/README.md); setiap imej di bawah
 diambil apabila fasanya siap:
 

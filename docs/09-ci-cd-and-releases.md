@@ -70,9 +70,25 @@ release by date withdrawn. Repaired by hand: the wrong release and tag were
 deleted, the release commit was merged into `main`, and v0.33.1 was the single
 release of the batch.
 
-Two guards are agreed and not yet built (BUG-0021): the release job should refuse
-to publish when its own commit is not an ancestor of `origin/main`, and a tag
-push for an already-published version should be a no-op rather than a republish.
+Both guards are built (BUG-0021, fixed in v0.33.2):
+
+- **Planning refuses an orphan tag.** Before the plan step selects the newest
+tag, `git merge-base --is-ancestor <tag> HEAD` must succeed; a tag its branch
+cannot reach stops the run with the tag and the HEAD commit named, instead of
+planning an older version again.
+- **A failed push stops the release.** The version-commit and tag pushes check
+their exit codes, and the run then asks the remote (`git ls-remote
+refs/heads/<branch>`) whether it is really at the release commit. A branch that
+moved during the build fails the run before anything is published, rather than
+publishing a tag no branch carries.
+- **The mirror checks too.** The GitHub release job fetches `main` and refuses a
+tag whose commit is not an ancestor of it, so a stray tag mirrored across cannot
+publish there either.
+
+`git merge-base --is-ancestor` answers by *exit code* and prints nothing: write
+`git merge-base ...; if ($LASTEXITCODE -ne 0) { ... }`, never
+`if (git merge-base ...)`, which is always false in PowerShell. That mistake was
+made once while writing these guards, which is why the GOTCHAS entry exists.
 
 ### When no branch run appears (BUG-0001)
 

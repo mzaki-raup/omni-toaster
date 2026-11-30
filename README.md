@@ -323,6 +323,23 @@ In Bahasa Melayu, with no network and nothing cached, so the times are
 calculated and the label says so:
 [settings-prayer-ms.png](docs/screenshots/settings-prayer-ms.png).
 
+Settings ▸ Weather: the switch, the place the weather is for (its own, started
+from the prayer place and no longer following it), how often to check, the
+current reading, and the condition classes a change is told about:
+
+![Settings ▸ Weather with no place set yet, so notifications are off](docs/screenshots/settings-weather.png)
+
+In Bahasa Melayu: [settings-weather-ms.png](docs/screenshots/settings-weather-ms.png).
+
+Settings ▸ Announcements: the time spoken aloud — the switch, the schedule, the
+12/24-hour choice, whether the date is said too, the voice Windows has for the
+app's language (with what it will do when it has none), Speak Now, the chime
+fallback, and quiet hours, which hold ordinary toasts as well as the voice:
+
+![Settings ▸ Announcements with the voice Windows found and quiet hours below](docs/screenshots/settings-announcements.png)
+
+In Bahasa Melayu: [settings-announcements-ms.png](docs/screenshots/settings-announcements-ms.png).
+
 Settings ▸ Updates: the running version, the website this copy gets its updates
 from (GitHub or git.zacx.net, decided by where it was built and downloaded from;
 shown, not editable), Check for Updates on or off (off sends nothing), an
@@ -335,8 +352,8 @@ if the new one does not start:
 
 In Bahasa Melayu: [settings-updates-ms.png](docs/screenshots/settings-updates-ms.png).
 
-The rest are **not captured yet** — the screens do not exist. The places are reserved
-and the capture procedure is written down in
+These two are **not captured yet**. The places are reserved and the capture
+procedure is written down in
 [docs/screenshots/README.md](docs/screenshots/README.md); each image below is
 taken as its phase lands:
 

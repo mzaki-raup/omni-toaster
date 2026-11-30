@@ -71,6 +71,19 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      # BUG-0021: a tag whose commit is not on main is an orphan from a release
+      # whose version commit never landed. Publishing it would ship a version
+      # the branch does not carry; refuse instead of guessing.
+      - name: The tag must belong to main
+        run: |
+          $ErrorActionPreference = "Stop"
+          git fetch --quiet origin main
+          # git merge-base --is-ancestor answers by exit code and prints nothing.
+          git merge-base --is-ancestor HEAD FETCH_HEAD
+          if ($LASTEXITCODE -ne 0) {
+            throw "The tag's commit $(git rev-parse --short HEAD) is not on main; refusing to publish it (BUG-0021)."
+          }
+
       - name: Formatting
         run: cargo fmt --all --check
 
