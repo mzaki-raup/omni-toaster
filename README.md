@@ -6,7 +6,7 @@
 
 </div>
 
-**English** · [Bahasa Melayu](README.ms.md)
+**English** · [Bahasa Melayu](README.ms.md) · [User guide](docs/user-guide.md)
 
 OmniToaster is a portable Windows desktop application that delivers
 customizable, Windows-style toast notifications for reminders, prayer times
@@ -268,6 +268,13 @@ bottom edge in bands — both recorded from a release build:
 ![A toast sliding in from the right, holding, and sliding out](docs/screenshots/anim-slide.gif)
 
 ![A toast pouring up out of the bottom edge and back down into it](docs/screenshots/anim-genie.gif)
+
+A weather-change toast, drawn from the Weather pane's own template and the same
+toast style, in English and Bahasa Melayu:
+
+![A Drizzle weather-change toast in English](docs/screenshots/weather-toast.png)
+
+![A Hujan Renyai weather-change toast in Bahasa Melayu](docs/screenshots/weather-toast-ms.png)
 
 Settings ▸ General, the first screen the app has. Clock writes every time in
 the app 12-hour or 24-hour; Automatic is 24-hour in Bahasa Melayu and follows
