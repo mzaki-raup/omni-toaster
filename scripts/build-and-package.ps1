@@ -108,7 +108,8 @@ New-Item -ItemType Directory -Path $staging -Force | Out-Null
 Copy-Item $built "$staging/$exeName"
 Copy-Item "$dist/$noteName" $staging
 if (Test-Path LICENSE) { Copy-Item LICENSE $staging }
-if (Test-Path THIRD_PARTY_NOTICES.md) { Copy-Item THIRD_PARTY_NOTICES.md $staging }
+if (-not (Test-Path THIRD_PARTY_NOTICES.md)) { throw "THIRD_PARTY_NOTICES.md is missing. Run: pwsh -File scripts/make-notices.ps1" }
+Copy-Item THIRD_PARTY_NOTICES.md $staging
 @"
 OmniToaster $Version ($Channel)
 

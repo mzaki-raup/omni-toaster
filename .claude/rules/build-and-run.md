@@ -95,6 +95,15 @@ runs only** and the workflow never passes it. Signing needs `rsign2` and the
 key in `$env:OT_MINISIGN_KEY`, so a local run without `-SkipSign` will hang
 waiting for a password.
 
+```bash
+pwsh -File scripts/make-notices.ps1
+```
+
+Regenerates `THIRD_PARTY_NOTICES.md`, which the zip carries, with cargo-about
+(`cargo install cargo-about --locked --features cli`). Run it whenever
+`Cargo.lock` changes and commit the result with that change; `-Check` only
+verifies. Never edit the generated file by hand.
+
 The asset names are a **contract** the in-app updater depends on, not a
 convention — renaming one breaks every installed copy. `docs/09-ci-cd-and-releases.md`
 is the authority.
