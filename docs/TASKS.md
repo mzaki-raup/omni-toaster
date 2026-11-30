@@ -126,7 +126,7 @@ Refs: BUG-0003
 
 ```
 Version : v0.5.1
-Features : FEAT-0096
+Features : FEAT-0097
 Bugs : BUG-0022
 Change Request : CR-0010
 ```
@@ -225,6 +225,20 @@ Branch `feat/weather-classes`.
 - [x] App: the images themselves are the app check — captured from the running debug build, both languages, on a scratch `--data-dir`: Weather (English, no place set, notifications off; Malay, scrolled to the ten classes) and Announcements (English with Microsoft David found; Malay with the wrong-language notice because no Malay voice is installed), all Dark at 896 × 599
 - [x] Docs: both READMEs (the two panes' paragraphs and their images) · docs/screenshots/README.md (status, table) · CHECKLIST Phase 9 · CHANGELOG · this item
 - **Notes:** The screenshots are not stale for FEAT-0084's rail rename (they were taken now), unlike most of the older pane captures; that is said in docs/screenshots/README.md rather than silently fixed, because retaking all of them is a separate job. **Released:** v0.33.2 on 2026-11-30 — release run 164 published it with the six assets on Forgejo and the mirror published the same tag; the branch's own check, run 163, was created only after the merge and passed on the same tree.
+
+
+### FEAT-0096 · The bilingual user guide, and a weather-change toast in both languages
+- **State:** Completed · **Spec:** docs/CHECKLIST.md Phase 9 · docs/screenshots/README.md
+- **Branch:** docs/user-guide
+- **Source:** Phase 9's remaining item — the READMEs were the guide, and no separate step-by-step one existed in either language
+- [x] Write `docs/user-guide.md` and `docs/user-guide.ms.md` in step with each other: install and portable mode, first run, the tray menu, reminders (including missed ones and their history), prayer times and Azan (source labels, offline data, calculated mode), weather (place, intervals, classes, haze and wind), time announcements (schedules, voices and their fallbacks, quiet hours), appearance and animation, libraries, updates, the data folder and backup, troubleshooting, uninstalling, and licence and attribution
+- [x] Link the guide from the top of both READMEs, in each language
+- [x] Capture a weather-change toast in both languages for the screenshot set — `weather-toast.png` (Drizzle) and `weather-toast-ms.png` (Hujan Renyai), 360 × 152, Dark, from a debug build on a scratch `--data-dir` with `--simulate-weather 51` — and put them in both READMEs and docs/screenshots/README.md
+- [x] Tell the Phase 9 checklist the truth: the user guide is Completed, and the screenshot row now says 27 images and names what is still reserved
+- [x] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test — all passed with no OmniToaster copy running: fmt and clippy clean, 736 tests, deny clean and "6 checks, all ok"
+- [x] App: the toast images are the app check — captured from the running debug build on a scratch `--data-dir`, twice: English `Drizzle / The weather changed from Clear to Drizzle.` and Malay `Hujan Renyai / Cuaca berubah daripada Cerah kepada Hujan Renyai.`, both 360 × 152 on Dark, both with the drizzle picture; the guide's wording follows panes and labels that were on screen during the phase's checks
+- [x] Docs: both READMEs · docs/screenshots/README.md · CHECKLIST · CHANGELOG · this item
+- **Notes:** The guide is written against this app, not aspirational: every step names a pane that exists and a label the app shows. The Malay text still needs a named native speaker's review (the separate Phase 9 sign-off row), as does the whole Malay translation; the parity test proves the keys exist, not that the words are right.
 
 
 ## v0.8.0 — Done 2026-11-29

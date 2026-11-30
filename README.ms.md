@@ -6,7 +6,7 @@
 
 </div>
 
-[English](README.md) · **Bahasa Melayu**
+[English](README.md) · **Bahasa Melayu** · [Panduan pengguna](docs/user-guide.ms.md)
 
 OmniToaster ialah aplikasi desktop Windows mudah alih yang memaparkan
 pemberitahuan toast gaya Windows yang boleh disesuaikan untuk peringatan,
@@ -330,6 +330,13 @@ Skrin yang sama dalam bahasa Melayu:
 [settings-pictures-ms.png](docs/screenshots/settings-pictures-ms.png). Pustaka
 Audio, dengan dua bunyi yang boleh dimainkan, dinamakan semula atau dibuang:
 [settings-libraries-audio.png](docs/screenshots/settings-libraries-audio.png).
+
+Toast perubahan cuaca, dilukis daripada templat panel Cuaca itu sendiri dan gaya
+toast yang sama, dalam bahasa Inggeris dan bahasa Melayu:
+
+![Toast perubahan cuaca Hujan Renyai dalam bahasa Melayu](docs/screenshots/weather-toast-ms.png)
+
+![Toast perubahan cuaca Drizzle dalam bahasa Inggeris](docs/screenshots/weather-toast.png)
 
 Tetapan ▸ Peringatan: peringatan yang terlepas di atas; peringatan anda sebagai
 lajur kad di sebelah kiri, setiap satu dengan masa seterusnya di bawah tajuk, dan

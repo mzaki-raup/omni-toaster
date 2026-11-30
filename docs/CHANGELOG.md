@@ -7,7 +7,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 ## Unreleased
 
-- (nothing yet)
+### Added
+
+- A bilingual user guide: `docs/user-guide.md` and `docs/user-guide.ms.md`, linked from the top of both READMEs — install and portable mode, first run, the tray, reminders, prayer times and Azan, weather, time announcements and quiet hours, appearance, libraries, updates, your data and backup, troubleshooting, uninstalling and attribution.
+- A weather-change toast screenshot in both languages, so the toast set has a weather example.
 
 ## 0.33.2 — 2026-11-30
 
