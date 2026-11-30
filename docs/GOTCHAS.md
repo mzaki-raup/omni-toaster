@@ -198,6 +198,17 @@ have.
 - **`ureq` turns a 4xx or 5xx into an error unless told not to.** `http_status_as_error(false)` lets the client read the status itself; e-Solat's 500 has `Content-Type: application/json` and an HTML body, so a message built from the content type would be wrong (FEAT-0052).
 
 ## Audio and Speech
+### `git merge-base --is-ancestor` prints nothing; check the exit code
+
+A native command in a PowerShell `if (...)` is judged by its **output**, and
+`git merge-base --is-ancestor` deliberately prints nothing: `if (git merge-base
+--is-ancestor a b)` is always false, so a guard written that way either refuses
+everything or passes everything depending on the negation. Write
+`git merge-base --is-ancestor a b; if ($LASTEXITCODE -ne 0) { ... }`. The same
+rule applies to every `git push`/`git fetch` in a workflow: a native command's
+non-zero exit is not a PowerShell error, so check `$LASTEXITCODE` explicitly,
+as the BUG-0021 release guards now do.
+
 ### A saved setting that nothing read, and a change signal before the write
 
 A field can be stored, shown in a combo, and still never reach the code that

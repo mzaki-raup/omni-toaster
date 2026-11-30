@@ -101,6 +101,16 @@ jobs:
           $republish = ""
           $pattern = if ($channel -eq "beta") { '^v\d+\.\d+\.\d+(-beta\.\d+)?$' } else { '^v\d+\.\d+\.\d+$' }
           $latest = @(git tag --list "v*" --sort=-v:refname | Where-Object { $_ -match $pattern }) | Select-Object -First 1
+          # BUG-0021: a tag that no branch carries is an orphan from a release
+          # whose version commit never reached the branch (or a moved tag).
+          # Planning a release from it would publish an older version again, so
+          # refuse loudly and let a human repair the state.
+          if ($latest) {
+            git merge-base --is-ancestor $latest HEAD
+            if ($LASTEXITCODE -ne 0) {
+              throw "The newest tag $latest is not an ancestor of HEAD ($(git rev-parse --short HEAD)); refusing to plan a release from an orphan tag (BUG-0021)."
+            }
+          }
           if ($latest) {
             $api = "${{ github.server_url }}/api/v1/repos/${{ github.repository }}"
             $headers = @{ Authorization = "token $env:TOKEN" }
@@ -179,9 +189,20 @@ jobs:
           $ErrorActionPreference = "Stop"
           $basic = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("x-access-token:$env:TOKEN"))
           $auth = "http.extraheader=Authorization: Basic $basic"
+          # A native command's failure is not an exception on its own: without
+          # these checks the job once published a tag and its assets while the
+          # version commit never reached the branch (BUG-0021).
           git -c $auth push --quiet origin HEAD:${{ github.ref_name }}
+          if ($LASTEXITCODE -ne 0) { throw "The version commit did not reach ${{ github.ref_name }} (exit $LASTEXITCODE); nothing will be published." }
           git -c $auth push --quiet origin ${{ steps.plan.outputs.tag }}
-          Write-Host "Pushed ${{ steps.plan.outputs.tag }} and the version commit to ${{ github.ref_name }}."
+          if ($LASTEXITCODE -ne 0) { throw "The tag ${{ steps.plan.outputs.tag }} did not reach the forge (exit $LASTEXITCODE); nothing will be published." }
+          # And prove it from the remote's side, not from the push's word.
+          $here = (git rev-parse HEAD).Trim()
+          $remoteMain = (git -c $auth ls-remote origin "refs/heads/${{ github.ref_name }}" | ForEach-Object { ($_ -split "`t")[0] }).Trim()
+          if ($remoteMain -ne $here) {
+            throw "BUG-0021 guard: ${{ github.ref_name }} is at $remoteMain, not at the release commit $here; nothing will be published."
+          }
+          Write-Host "Pushed ${{ steps.plan.outputs.tag }} and the version commit to ${{ github.ref_name }} ($here)."
 
       - name: Publish the release
         if: steps.plan.outputs.version != ''

@@ -224,14 +224,14 @@ Last updated: 2026-11-19
 
 | Item | State | Notes |
 |---|---|---|
-| Portable zip | Pending | `OmniToaster-<version>-windows-x64.zip` |
-| Checksums | Pending | SHA-256 per asset |
-| Signing | Pending | rsign signature over `manifest.json`; code signing to be decided |
-| `manifest.json` | Pending | What the updater reads |
-| In-app updater | Pending | FEAT-0008 — a requirement, not an option |
-| Bilingual READMEs | Pending | `README.md`, `README.ms.md` |
-| Bilingual user guide | Pending | |
-| Bilingual screenshots and GIFs | Pending | `docs/screenshots/`; none captured yet |
-| JAKIM terms check | Pending | Decides whether the dataset may be bundled |
-| Attribution in app and docs | Pending | "Source: JAKIM e-Solat" in both languages |
-| Malay translation review sign-off | Pending | Named native speaker |
+| Portable zip | Completed | FEAT-0008/FEAT-0078: `scripts/build-and-package.ps1` builds `OmniToaster-<version>-windows-x64.zip`; every release since v0.10.0 ships it (v0.33.1 has six assets) |
+| Checksums | Completed | FEAT-0078: `SHA256SUMS.txt` in every release; the manifest's per-asset SHA-256 is what the updater verifies |
+| Signing | Completed | FEAT-0078: rsign signature over `manifest.json` (`manifest.json.minisig`), verified before anything is replaced; **code signing** remains an open decision and an accepted risk in docs/06 |
+| `manifest.json` | Completed | FEAT-0078: version, channel, tag, notes URL, data schema and the six assets with size and SHA-256; the updater reads only this |
+| In-app updater | Completed | FEAT-0008/FEAT-0079/FEAT-0080: Settings ▸ Updates checks, downloads, verifies and stages; Restart to Finish swaps with rollback — exercised in the app and by the update-swap tests |
+| Bilingual READMEs | Completed | `README.md` and `README.ms.md`, kept in step: every feature, screenshot and the attribution appear in both |
+| Bilingual user guide | Pending | The root READMEs are the guide today; a separate step-by-step guide is not written |
+| Bilingual screenshots and GIFs | Completed | FEAT-0095: 25 images in `docs/screenshots/`, both languages for every pane except Libraries ▸ Audio (one language, its text is identical); the reserved tray-menu, Azan/weather toast and flow GIFs are still listed as not captured in docs/screenshots/README.md |
+| JAKIM terms check | Pending | Needs the owner: the terms decide whether the bundled dataset may ship; the live source, the bundled fallback and the calculated mode all exist and are labelled |
+| Attribution in app and docs | Completed | FEAT-0067 and README: "Source: JAKIM e-Solat, fetched …" and the cached/offline/calculated labels in both languages; README's Attribution section names JAKIM and Open-Meteo |
+| Malay translation review sign-off | Pending | Needs a named native speaker; every key exists in both languages and the parity test passes, but the wording has not been signed off |

@@ -7,7 +7,13 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 ## Unreleased
 
-- (nothing yet)
+### Added
+
+- Screenshots of Settings ▸ Weather and Settings ▸ Announcements in both languages, completing the pane set.
+
+### Fixed
+
+- A release can no longer be published from a commit that is not on `main`, and planning refuses a newest tag the branch cannot reach: a moved branch or an orphan tag now fails the run instead of shipping a version the branch does not carry (BUG-0021).
 
 ## 0.33.1 — 2026-11-29
 

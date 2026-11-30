@@ -126,7 +126,7 @@ Refs: BUG-0003
 
 ```
 Version : v0.5.1
-Features : FEAT-0094
+Features : FEAT-0096
 Bugs : BUG-0022
 Change Request : CR-0010
 ```
@@ -204,14 +204,27 @@ Branch `feat/weather-classes`.
 
 ### BUG-0021 · A release can be published with its commit missing from main, and a re-pushed tag republishes
 
-- **State:** Open · **Spec:** docs/09-ci-cd-and-releases.md · **Phase:** 8
+- **State:** Completed · **Spec:** docs/09-ci-cd-and-releases.md · **Phase:** 8 · **Branch:** fix/release-guards
 - **Source:** the v0.33.x release churn, 2026-11-30
 - **What happened:** the release run published the tag and the six assets, but its `chore(release)` push was lost because `main` had moved while the job ran (a test-only fix landed): the released commit was beside main, not on it. Then moving the v0.33.0 tag to the equivalent main commit made the tag push trigger a second publish of the *older* version, so the forge's newest release by date was the withdrawn one. The state was repaired by hand: v0.33.0's release and tag were deleted on both forges, v0.33.1 (whose commit now has `main` in its ancestry through a merge) is the only release of the batch, and both forges publish the same v0.33.1 with the same assets.
 - [x] Understand and repair the state: v0.33.0 release and tag withdrawn on both forges; v0.33.1 kept, its commit merged into `main`, version 0.33.1 in the tree
-- [ ] Guard the workflow: the release job refuses to publish when its own commit is not an ancestor of `origin/main` at build time, so a lost push fails loudly instead of shipping an orphan tag
-- [ ] Guard the tag path: a tag push for an already-published version is a no-op, never a republish
-- [ ] Docs: docs/09 records both guards and this incident · this item
-- **Notes:** Both forges were consistent again by the end (v0.33.1, same assets, `main` containing the released commit), which is what the hand repair was for. The branch CI not running is BUG-0001, still Blocked on the forge's dispatch.
+- [x] Guard the workflow: the planning step refuses a newest tag that is not an ancestor of HEAD, the push step checks both pushes' exit codes and then proves the branch tip from `git ls-remote`, and the GitHub job fetches `main` and refuses a tag whose commit it cannot reach — so a lost push or an orphan tag fails the run instead of publishing
+- [x] Guard the tag path: the plan step stops on an orphan newest tag *before* the republish branch can plan that older version again, which is the only path that produced the duplicate; a normal tag push has no release workflow on Forgejo (branches only) and the GitHub job's ancestor guard covers a mirrored one
+- [x] Docs: docs/09 records the incident and all three guards (with the exit-code lesson) · GOTCHAS entry for `git merge-base --is-ancestor` and unchecked `git push` · this item
+- **Notes:** Both forges were consistent again by the end (v0.33.1, same assets, `main` containing the released commit), which is what the hand repair was for. The guards were exercised against three throwaway repositories: a tag on the branch passes, a tag on a side commit is refused, and an unpushed HEAD is refused by the remote-tip check. The workflow files keep their YAML parse check in the local gate. The branch CI not running is BUG-0001, still Blocked on the forge's dispatch.
+
+
+### FEAT-0095 · Phase 9 close-out: the two missing pane screenshots and a truthful checklist
+- **State:** Completed · **Spec:** docs/CHECKLIST.md Phase 9 · docs/screenshots/README.md · docs/04-ui-design.md
+- **Branch:** feat/phase9-close
+- **Source:** Phase 9's checklist, where the packaging rows still said Pending long after the pipeline shipped and the pane set was missing Weather and Announcements
+- [x] Capture the two panes that shipped after the screenshot set was made, in both languages, on a scratch data folder, then say why Settings ▸ Weather shows no place (the first run has none, so notifications are off) and what the Announcements pane shows (the voice Windows found, and quiet hours): `settings-weather.png`, `settings-weather-ms.png`, `settings-announcements.png`, `settings-announcements-ms.png`, 896 × 599, Dark, debug build — added to both READMEs and to docs/screenshots/README.md
+- [x] Tell the truth in the Phase 9 checklist: portable zip, checksums, signing, manifest, in-app updater, bilingual READMEs, attribution and screenshots are Completed with their evidence; the user guide, the JAKIM terms decision and the Malay review are the three left, each with what it needs named
+- [x] Note the one reservation that remains honest: code signing is an accepted risk (docs/06), and the tray-menu, Azan/weather toast and flow GIFs are still listed as not captured in docs/screenshots/README.md
+- [x] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test — all passed with no OmniToaster copy running: fmt and clippy clean, 736 tests, deny clean and "6 checks, all ok"
+- [x] App: the images themselves are the app check — captured from the running debug build, both languages, on a scratch `--data-dir`: Weather (English, no place set, notifications off; Malay, scrolled to the ten classes) and Announcements (English with Microsoft David found; Malay with the wrong-language notice because no Malay voice is installed), all Dark at 896 × 599
+- [x] Docs: both READMEs (the two panes' paragraphs and their images) · docs/screenshots/README.md (status, table) · CHECKLIST Phase 9 · CHANGELOG · this item
+- **Notes:** The screenshots are not stale for FEAT-0084's rail rename (they were taken now), unlike most of the older pane captures; that is said in docs/screenshots/README.md rather than silently fixed, because retaking all of them is a separate job.
 
 
 ## v0.8.0 — Done 2026-11-29
