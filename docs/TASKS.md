@@ -238,7 +238,7 @@ Branch `feat/weather-classes`.
 - [x] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test — all passed with no OmniToaster copy running: fmt and clippy clean, 736 tests, deny clean and "6 checks, all ok"
 - [x] App: the toast images are the app check — captured from the running debug build on a scratch `--data-dir`, twice: English `Drizzle / The weather changed from Clear to Drizzle.` and Malay `Hujan Renyai / Cuaca berubah daripada Cerah kepada Hujan Renyai.`, both 360 × 152 on Dark, both with the drizzle picture; the guide's wording follows panes and labels that were on screen during the phase's checks
 - [x] Docs: both READMEs · docs/screenshots/README.md · CHECKLIST · CHANGELOG · this item
-- **Notes:** The guide is written against this app, not aspirational: every step names a pane that exists and a label the app shows. The Malay text still needs a named native speaker's review (the separate Phase 9 sign-off row), as does the whole Malay translation; the parity test proves the keys exist, not that the words are right.
+- **Notes:** The guide is written against this app, not aspirational: every step names a pane that exists and a label the app shows. The Malay text still needs a named native speaker's review (the separate Phase 9 sign-off row), as does the whole Malay translation; the parity test proves the keys exist, not that the words are right. **No release:** docs and images only — release run 168 on `333762b` was a green no-op and the GitHub CI on the same merge passed.
 
 
 ## v0.8.0 — Done 2026-11-29
