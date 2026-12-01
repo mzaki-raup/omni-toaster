@@ -127,7 +127,7 @@ Refs: BUG-0003
 ```
 Version : v0.5.1
 Features : FEAT-0098
-Bugs : BUG-0022
+Bugs : BUG-0023
 Change Request : CR-0010
 ```
 
@@ -1970,6 +1970,19 @@ of it, then 0004, 0005 and 0006 in any order.
 ---
 
 ## Backlog
+
+### BUG-0022 · The app dies when another program resizes the Settings window
+- **State:** In-Progress · **Spec:** docs/specs/tray-and-settings.md · docs/specs/supervisor.md
+- **Branch:** fix/settings-resize-crash
+- **Source:** found on 2026-12-01 during FEAT-0097's app check, when a check script resized the debug worker's Settings window
+- [ ] Reproduce on a scratch `--data-dir`: `SetWindowPos` with a new size, called from a separate process on the window titled "Settings", ends the worker with Application Error 1000, exception `0xc000041d` in `igxelpicd64.dll`. Narrow it down: a release build; a maximize from outside; an asynchronous resize; before any toast has been shown; and through the supervisor (does the worker come back, and is a crash report written)
+- [ ] Cause, with evidence: which call faults, and why a resize from another process differs from one made by dragging the edge
+- [ ] Fix or guard it in our code — or, if the fault is the driver's or eframe's and out of reach, say so with the evidence and decide whether the supervisor's restart is the answer
+- [ ] Test: what can be asserted without a window is; what cannot is a written reproduction in the App box
+- [ ] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test
+- [ ] App: `--data-dir ./tmp-data` — the same outside resize (narrower, wider, taller than the screen) leaves the app running with the window at its new size and the pane laid out for it; a resize by dragging and a maximize still work; a toast still shows afterwards
+- [ ] Docs: spec · README · CHANGELOG · CHECKLIST · GOTCHAS
+- **Notes:** Three crashes out of three on 2026-12-01, debug worker, Intel Iris Xe: 896 × 2400, 896 × 940 and 600 × 599, with the window covered and uncovered and with and without toasts on screen. A move alone (`SWP_NOSIZE`) and a resize by dragging were both safe. Nothing was written to the app's log or `logs/crash`. Not yet known: whether a window manager that resizes other programs' windows does this to a user's copy.
 
 ### FEAT-0097 · A prayer's toast can have a style of its own
 - **State:** Completed · **Spec:** docs/11-prayer-and-azan.md §9 · docs/specs/toast.md §8 · **Phase:** 5
