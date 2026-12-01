@@ -803,7 +803,11 @@ playing is therefore not cut when the default device changes; the next clip
 goes to the new default. Opening keeps
 `rodio`'s own order — the default device, then any other that opens. What this
 does not do: while another program holds a device exclusively Windows gives no
-other program its sound, and nothing here can change that.
+other program its sound, and nothing here can change that. "Reported by
+`has_no_device`" had no reader; since BUG-0026 the player counts the clips that
+found no output (`unheard`), and the window tells the user where a sound was
+asked for — the status line for a button, the pane's own line for an
+announcement.
 
 **Update 2026-11-26 (CR-0008): the default is now the Azan.** The owner asked that
 every prayer's call be the Azan, Subuh's own for Fajr, and chose to do it before

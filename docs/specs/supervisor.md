@@ -57,7 +57,10 @@ A crash report contains: the app version, the OS build, the last 200 log lines,
 and the panic message or exit status. **No personal data** — no reminder
 titles, no coordinates, no file names from imports
 ([06-security-and-privacy.md](../06-security-and-privacy.md)). Reports stay
-local and are never uploaded.
+local and are never uploaded. A path in the log tail is rewritten as the report
+is built: the data folder becomes `<data>` and the folder the program is in
+becomes `<app>` (BUG-0028), so a report can be shown to someone else without
+saying where on the machine the app is kept.
 
 ## 6. Logging
 
@@ -70,7 +73,10 @@ local and are never uploaded.
   voice was chosen, every fallback taken, every rejected import and why.
 - Any subprocess output goes to the log. There are no secrets to redact
   ([ADR-011](../08-decisions.md)), but a file path from a user's import is
-  still their data and is logged as a relative path, not an absolute one.
+  still their data and is logged as a relative path, not an absolute one. A
+  sound that is played is logged by what it is — `Azan`, `File(<name>)` with the
+  name the asset store gave it, `Speech(<n> bytes)` — never by its bytes or its
+  folders (BUG-0025).
 
 ## 7. Process hygiene
 

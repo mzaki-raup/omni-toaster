@@ -945,6 +945,8 @@ error-import-audio-too-large = Klip itu melebihi 20 MB.
 error-import-not-audio = Fail itu bukan klip WAV, MP3 atau Ogg Vorbis, apa jua namanya.
 # Dinyatakan apabila klip audio berjalan lebih daripada sepuluh minit.
 error-import-audio-too-long = Klip itu berjalan lebih daripada sepuluh minit.
+# Dinyatakan pada baris status tetingkap Tetapan, dan di bawah Uji Pengumuman, apabila bunyi hendak dimainkan tetapi Windows tiada output bunyi untuk memainkannya.
+error-no-sound-output = Tiada output bunyi yang dapat digunakan, jadi bunyi itu tidak dimainkan.
 # Nama keadaan cuaca: langit cerah atau kebanyakannya cerah. Dipaparkan dalam Tetapan dan dalam pemberitahuan cuaca.
 # Pengumuman masa yang disebut (Fasa 7). Masa dan tarikh datang daripada pemformat bersama.
 announce-time = Sekarang pukul { $time }.

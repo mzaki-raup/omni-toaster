@@ -71,6 +71,11 @@ In order:
 line. A Malay voice being absent is common, so step 2 and step 3 are normal
 paths, not error paths.
 
+**Nor is a sound nobody heard.** When Windows has no usable sound output the
+spoken announcement's line says so (`error-no-sound-output`) in place of
+"Spoken by …"; the chime that stands in for a missing voice keeps its own line,
+the hint to install one (BUG-0026).
+
 ## 6. Quiet hours
 
 A start and an end time — 22:00 to 06:00, say — crossing midnight correctly.
@@ -93,7 +98,10 @@ and an Azan clip cannot fight over the device. Speech and audio both run off
 the UI thread.
 
 When Azan and an announcement collide, the announcement is dropped and logged;
-Azan is never interrupted or mixed.
+Azan is never interrupted or mixed. "Collide" includes the same moment: a sound
+counts as playing from the instant it is asked for, before its output has
+opened, so an announcement asked for in the same frame is dropped too
+(BUG-0027).
 
 ## 8. Settings
 

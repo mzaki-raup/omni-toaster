@@ -345,14 +345,24 @@ fn build_report(
 /// Keep the user's filesystem out of the report.
 ///
 /// The data root is replaced with a placeholder, so a report can be pasted into
-/// an issue without revealing a username or a folder layout. Reminder titles
-/// and coordinates never reach the log in the first place.
+/// an issue without revealing a username or a folder layout — and so is the
+/// folder the program is in, which in a portable copy is as much the user's
+/// (BUG-0028). The data root goes first: it is usually inside that folder.
+/// Reminder titles and coordinates never reach the log in the first place.
 fn redact(line: &str, root: &Path) -> String {
-    let root_text = root.to_string_lossy();
-    if root_text.is_empty() {
-        return line.to_string();
+    let mut text = line.to_string();
+    let program = std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(Path::to_path_buf));
+    for (folder, placeholder) in [(Some(root), "<data>"), (program.as_deref(), "<app>")] {
+        let Some(folder) = folder.map(Path::to_string_lossy) else {
+            continue;
+        };
+        if !folder.is_empty() {
+            text = text.replace(folder.as_ref(), placeholder);
+        }
     }
-    line.replace(root_text.as_ref(), "<data>")
+    text
 }
 
 fn panic_message(info: &std::panic::PanicHookInfo<'_>) -> String {
@@ -507,6 +517,30 @@ mod tests {
             "no absolute data path: {text}"
         );
         let _ = temp;
+    }
+
+    #[test]
+    fn a_crash_report_does_not_name_the_folder_the_program_is_in() {
+        // A portable copy's folder is the user's as much as its data folder
+        // is, and the supervisor's start line named the exe in full (BUG-0028).
+        let (_temp, root) = root();
+        let exe = std::env::current_exe().expect("this test has a path");
+        let folder = exe.parent().expect("in a folder").display().to_string();
+        let recent = RecentLines::default();
+        recent.push(format!("the supervisor started exe={}", exe.display()));
+        let host = HostInfo {
+            os: "Windows 11 test".to_string(),
+        };
+        let path = record_worker_crash(&root, &host, "exit code 101", &recent)
+            .expect("a report is written");
+        let text = fs::read_to_string(&path).expect("readable");
+        assert!(!text.contains(&folder), "the program's folder: {text}");
+        assert!(text.contains("<app>"), "{text}");
+        let name = exe.file_name().expect("a name").to_string_lossy();
+        assert!(
+            text.contains(name.as_ref()),
+            "the file's name stays: {text}"
+        );
     }
 
     #[test]

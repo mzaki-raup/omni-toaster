@@ -94,7 +94,14 @@ pub fn run(
         }
     };
     println!("Supervisor:  watching the worker");
-    tracing::info!(exe = %exe.display(), "the supervisor started");
+    // The file's name only: its folder is the user's, and the log and every
+    // crash report built from it are to hold no path outside the data folder
+    // (BUG-0028).
+    let name = exe.file_name().map(|name| name.to_string_lossy());
+    tracing::info!(
+        exe = name.as_deref().unwrap_or("?"),
+        "the supervisor started"
+    );
 
     let mut crashes = CrashTracker::default();
     loop {

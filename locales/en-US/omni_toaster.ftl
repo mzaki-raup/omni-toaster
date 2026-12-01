@@ -969,6 +969,8 @@ error-import-audio-too-large = That clip is over 20 MB.
 error-import-not-audio = That file is not a WAV, MP3 or Ogg Vorbis clip, whatever its name says.
 # Said when an audio clip runs longer than ten minutes.
 error-import-audio-too-long = That clip runs longer than ten minutes.
+# Said in the Settings window's status line, and under Test Announcement, when a sound was to be played and Windows had no sound output to play it on.
+error-no-sound-output = No sound output could be used, so the sound was not played.
 # The name of a weather condition: clear sky or mostly clear. Shown in Settings and in the weather notification.
 # The spoken time announcement (Phase 7). The time and date come from the shared formatter.
 announce-time = It is now { $time }.
