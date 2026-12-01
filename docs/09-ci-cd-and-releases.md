@@ -94,7 +94,7 @@ made once while writing these guards, which is why the GOTCHAS entry exists.
 
 The Forgejo instance in front of this project intermittently accepts a branch
 push without ever creating a run — the branch is on the remote, the runner is
-healthy, and the run list does not change. It has happened six times; the cause
+healthy, and the run list does not change. It has happened seven times; the cause
 is still open as BUG-0001. Waiting is the first answer (it has cleared itself
 within half an hour before), and a later push or a `workflow_dispatch` on the
 branch sometimes nudges it.
