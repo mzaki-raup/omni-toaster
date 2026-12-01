@@ -7,7 +7,7 @@
 //! second drawing of a toast anywhere in this file.
 
 use ot_platform::monitors::Monitor;
-use ot_toast::{Glass, MonitorChoice, Position, Prefs, Rgba, Shadow, Shape};
+use ot_toast::{Glass, MonitorChoice, Position, Prefs, Rgba, Shadow, Shape, Style};
 
 use crate::layout::{self, Columns};
 use crate::theme::Tokens;
@@ -19,12 +19,54 @@ pub fn style_controls(
     prefs: &mut Prefs,
     tokens: Tokens,
 ) -> bool {
+    let mut changed = style_rows(ui, columns, &mut prefs.style, tokens, "toast", true);
+
+    // Three options on one row, spaced so each reads as its own choice.
+    let header = &mut prefs.header;
+    layout::labelled_row(ui, columns, &ot_i18n::text("settings-toast-header"), |ui| {
+        changed |= ui
+            .checkbox(
+                &mut header.icon,
+                ot_i18n::text("settings-toast-header-icon"),
+            )
+            .changed();
+        ui.add_space(layout::OPTION_GAP);
+        changed |= ui
+            .checkbox(
+                &mut header.app_name,
+                ot_i18n::text("settings-toast-header-app-name"),
+            )
+            .changed();
+        ui.add_space(layout::OPTION_GAP);
+        changed |= ui
+            .checkbox(
+                &mut header.timestamp,
+                ot_i18n::text("settings-toast-header-time"),
+            )
+            .changed();
+    });
+    ui.add_space(layout::ROW_GAP);
+
+    changed
+}
+
+/// The rows that edit one [`Style`]: Appearance's own, and a prayer template's
+/// (FEAT-0097), so a style has one set of controls wherever it is edited.
+/// `salt` keeps one form's dropdowns apart from another's; `accent` is false
+/// where the accent has a field of its own. Returns whether anything changed.
+pub fn style_rows(
+    ui: &mut egui::Ui,
+    columns: Columns,
+    style: &mut Style,
+    tokens: Tokens,
+    salt: &str,
+    accent: bool,
+) -> bool {
     let mut changed = false;
     let width = columns.field;
-    let style = &mut prefs.style;
 
     layout::labelled_row(ui, columns, &ot_i18n::text("settings-toast-shape"), |ui| {
-        egui::ComboBox::from_id_salt("toast-shape")
+        egui::ComboBox::from_id_salt((salt, "shape"))
             .width(width)
             .height(layout::field_height(ui))
             .selected_text(ot_i18n::text(style.shape.name_key()))
@@ -86,7 +128,7 @@ pub fn style_controls(
     let rectangle = style.shape == Shape::Rectangle;
     layout::labelled_row(ui, columns, &ot_i18n::text("settings-toast-glass"), |ui| {
         ui.add_enabled_ui(rectangle, |ui| {
-            egui::ComboBox::from_id_salt("toast-glass")
+            egui::ComboBox::from_id_salt((salt, "glass"))
                 .width(width)
                 .height(layout::field_height(ui))
                 .selected_text(ot_i18n::text(style.glass.on(style.shape).name_key()))
@@ -152,33 +194,9 @@ pub fn style_controls(
         "settings-toast-background",
         &mut style.background,
     );
-    changed |= colour_row(ui, columns, "settings-toast-accent", &mut style.accent);
-
-    // Three options on one row, spaced so each reads as its own choice.
-    let header = &mut prefs.header;
-    layout::labelled_row(ui, columns, &ot_i18n::text("settings-toast-header"), |ui| {
-        changed |= ui
-            .checkbox(
-                &mut header.icon,
-                ot_i18n::text("settings-toast-header-icon"),
-            )
-            .changed();
-        ui.add_space(layout::OPTION_GAP);
-        changed |= ui
-            .checkbox(
-                &mut header.app_name,
-                ot_i18n::text("settings-toast-header-app-name"),
-            )
-            .changed();
-        ui.add_space(layout::OPTION_GAP);
-        changed |= ui
-            .checkbox(
-                &mut header.timestamp,
-                ot_i18n::text("settings-toast-header-time"),
-            )
-            .changed();
-    });
-    ui.add_space(layout::ROW_GAP);
+    if accent {
+        changed |= colour_row(ui, columns, "settings-toast-accent", &mut style.accent);
+    }
 
     changed
 }

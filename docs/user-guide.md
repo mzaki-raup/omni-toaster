@@ -72,7 +72,10 @@ Settings ▸ Prayer starts with the place, then the source and zone.
   minutes.
 - **The Azan**: each prayer has its own template (title, message, accent, icon,
   picture and sound) and plays the Azan. The full Azan and the Subuh Azan are
-  built in; a sound from Libraries can replace them.
+  built in; a sound from Libraries can replace them. Tick **Use a custom style**
+  to give one prayer's toast its own shape, width, opacity, border, glass, shadow
+  or background; only what you change is that prayer's own, and the rest keeps
+  following Appearance.
 - **Today's times** are shown with where they came from, and the fetched copy
   is cached so the app can start offline. A dataset ships inside the app as a
   last resort; the labels say **saved copy**, **offline data** or **calculated**.

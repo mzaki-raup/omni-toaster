@@ -730,6 +730,112 @@ impl ToastSpec {
     }
 }
 
+/// A template's own style: only what differs from the global one
+/// (`docs/specs/toast.md` §8, FEAT-0097). `None` follows Settings ▸ Appearance,
+/// today's and whatever it is changed to later. The eight fields are the ones
+/// Appearance has a control for; the accent is the template's own field.
+#[derive(Debug, Clone, Copy, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct StyleOverride {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shape: Option<Shape>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub radius: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub width: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub opacity: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub border: Option<f32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub glass: Option<Glass>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub shadow: Option<Shadow>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub background: Option<Rgba>,
+}
+
+impl StyleOverride {
+    /// This override after an edit took the style from `before` to `after`.
+    /// A field the edit changed is the template's own if it now differs from
+    /// `global`, and follows it if it was set back to the same. A field the
+    /// edit left alone stays as it was, so an override that happens to equal
+    /// the global style today is not dropped by editing another field.
+    #[must_use]
+    pub fn edited(&self, global: &Style, before: &Style, after: &Style) -> Self {
+        fn field<T: PartialEq + Copy>(
+            kept: Option<T>,
+            global: T,
+            before: T,
+            after: T,
+        ) -> Option<T> {
+            if after == before {
+                kept
+            } else {
+                (after != global).then_some(after)
+            }
+        }
+        Self {
+            shape: field(self.shape, global.shape, before.shape, after.shape),
+            radius: field(self.radius, global.radius, before.radius, after.radius),
+            width: field(self.width, global.width, before.width, after.width),
+            opacity: field(self.opacity, global.opacity, before.opacity, after.opacity),
+            border: field(self.border, global.border, before.border, after.border),
+            glass: field(self.glass, global.glass, before.glass, after.glass),
+            shadow: field(self.shadow, global.shadow, before.shadow, after.shadow),
+            background: field(
+                self.background,
+                global.background,
+                before.background,
+                after.background,
+            ),
+        }
+    }
+
+    /// `global` with this override laid over it. Not clamped: the caller's
+    /// [`ToastSpec::clamped`] is where every limit lives.
+    #[must_use]
+    pub fn over(&self, global: Style) -> Style {
+        Style {
+            shape: self.shape.unwrap_or(global.shape),
+            radius: self.radius.unwrap_or(global.radius),
+            width: self.width.unwrap_or(global.width),
+            opacity: self.opacity.unwrap_or(global.opacity),
+            border: self.border.unwrap_or(global.border),
+            glass: self.glass.unwrap_or(global.glass),
+            shadow: self.shadow.unwrap_or(global.shadow),
+            background: self.background.unwrap_or(global.background),
+            ..global
+        }
+    }
+
+    /// Nothing overridden: the global style as it is.
+    pub fn is_empty(&self) -> bool {
+        *self == Self::default()
+    }
+
+    /// As a template stores it, or `None` when there is nothing to store.
+    pub fn to_json(&self) -> Option<String> {
+        if self.is_empty() {
+            return None;
+        }
+        serde_json::to_string(self).ok()
+    }
+
+    /// Read what a template stored. A field this build does not know is an
+    /// error, not something to guess around; the caller decides what a toast
+    /// does without its override.
+    pub fn from_json(text: &str) -> Result<Self, serde_json::Error> {
+        // An object and nothing else: serde would also take an array, field
+        // by field in order, which nothing ever wrote.
+        let value: serde_json::Value = serde_json::from_str(text)?;
+        if !value.is_object() {
+            return Err(serde::de::Error::custom("a style is a JSON object"));
+        }
+        serde_json::from_value(value)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1083,5 +1189,119 @@ duration_secs = 900.0
             keys.len(),
             "two options share a key: {keys:?}"
         );
+    }
+
+    #[test]
+    fn a_style_override_holds_only_what_differs_and_follows_the_rest() {
+        let global = Style::default();
+        let own = Style {
+            shape: Shape::Pill,
+            background: Rgba::new(0x10, 0x40, 0x20, 0xff),
+            ..global
+        };
+        // Edited from the global style, in an editor that had nothing of its own.
+        let over = StyleOverride::default().edited(&global, &global, &own);
+        assert_eq!(
+            over,
+            StyleOverride {
+                shape: Some(Shape::Pill),
+                background: Some(Rgba::new(0x10, 0x40, 0x20, 0xff)),
+                ..StyleOverride::default()
+            },
+            "two fields differ, so two are its own"
+        );
+        assert_eq!(over.over(global), own);
+
+        // The global style changes later: the override keeps its two fields and
+        // follows everything else, accent included.
+        let later = Style {
+            opacity: 80.0,
+            width: 420.0,
+            accent: Rgba::new(0xff, 0x00, 0x00, 0xff),
+            ..global
+        };
+        let now = over.over(later);
+        assert_eq!(now.shape, Shape::Pill);
+        assert_eq!(now.background, own.background);
+        assert_eq!(now.opacity, 80.0);
+        assert_eq!(now.width, 420.0);
+        assert_eq!(now.accent, later.accent);
+
+        // An edit that changes nothing is no override at all.
+        let none = StyleOverride::default().edited(&global, &global, &global);
+        assert!(none.is_empty());
+        assert_eq!(none.over(later), later);
+    }
+
+    #[test]
+    fn editing_one_field_keeps_an_override_that_equals_the_global_style_today() {
+        // The prayer is a pill; then Appearance is made a pill too.
+        let saved = StyleOverride {
+            shape: Some(Shape::Pill),
+            ..StyleOverride::default()
+        };
+        let global = Style {
+            shape: Shape::Pill,
+            ..Style::default()
+        };
+        let before = saved.over(global);
+        // Only the width is moved in the editor.
+        let after = Style {
+            width: 420.0,
+            ..before
+        };
+        let edited = saved.edited(&global, &before, &after);
+        assert_eq!(
+            edited,
+            StyleOverride {
+                shape: Some(Shape::Pill),
+                width: Some(420.0),
+                ..StyleOverride::default()
+            },
+            "the shape was not touched, so it is still the prayer's own"
+        );
+        // Appearance goes back to a rounded rectangle: the prayer stays a pill.
+        assert_eq!(edited.over(Style::default()).shape, Shape::Pill);
+
+        // A field set back to the global value follows it again.
+        let back = Style {
+            width: global.width,
+            ..after
+        };
+        let followed = edited.edited(&global, &after, &back);
+        assert_eq!(followed, saved, "the width follows; the shape is untouched");
+    }
+
+    #[test]
+    fn a_style_override_is_stored_as_its_own_fields_and_nothing_else() {
+        assert_eq!(StyleOverride::default().to_json(), None, "nothing to store");
+        let over = StyleOverride {
+            shape: Some(Shape::Rectangle),
+            opacity: Some(85.0),
+            glass: Some(Glass::MicaLike),
+            shadow: Some(Shadow::Off),
+            ..StyleOverride::default()
+        };
+        let text = over.to_json().expect("something to store");
+        assert_eq!(
+            text,
+            r#"{"shape":"rectangle","opacity":85.0,"glass":"mica-like","shadow":"off"}"#
+        );
+        assert_eq!(
+            StyleOverride::from_json(&text).expect("it reads back"),
+            over
+        );
+        assert_eq!(
+            StyleOverride::from_json("{}").expect("an empty object"),
+            StyleOverride::default()
+        );
+
+        // A field this build does not know is refused, and so is anything that
+        // is not an object of them.
+        assert!(StyleOverride::from_json(r#"{"shape":"pill","blur":3}"#).is_err());
+        assert!(StyleOverride::from_json(r#"{"accent":255}"#).is_err());
+        assert!(StyleOverride::from_json(r#"{"shape":"hexagon"}"#).is_err());
+        assert!(StyleOverride::from_json("[]").is_err());
+        assert!(StyleOverride::from_json("not json").is_err());
     }
 }

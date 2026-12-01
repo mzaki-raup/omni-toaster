@@ -342,6 +342,22 @@ publishes Dhuhr, Asar, Maghrib and Isha one to three minutes after the calculati
 - Five daily prayers, plus optional Syuruk, Imsak, Dhuha and Jumu'ah.
 - Per prayer: an audio file the user supplies, title, description, image,
   accent colour, a style override, and a "full Azan" or "short chime" choice.
+- **The style override** (FEAT-0097). A prayer's template may have a style of
+  its own: the **shape**, **corner radius**, **width**, **opacity**, **border**,
+  **glass**, **shadow** and **background** — the same eight that Settings ▸
+  Appearance sets for every toast, drawn in Settings ▸ Prayer ▸ Prayer Templates
+  by the same controls. Only what **differs** from the global style is the
+  prayer's own; anything left the same as Settings ▸ Appearance keeps following
+  it, including after the global style changes later. A field that is already
+  the prayer's own stays so while another is edited, even on a day it happens
+  to equal the global style; it follows again only when the user sets it back
+  to the global value. The accent stays the
+  template's own field, and the header switches, the position, the monitor and
+  the animation stay global ([specs/toast.md](specs/toast.md) §7, §8). The
+  reminder ahead of a prayer wears the prayer's style, as it wears its picture
+  and accent. It is stored as JSON in `category.style_json`, holding only the
+  overridden fields; a value that cannot be read is no override, with a logged
+  warning, so a damaged row can never stop an Azan's toast.
 - Default Azan audio ships with the app where the licence allows
   ([01-vision-and-scope.md](01-vision-and-scope.md)); the user can replace it.
 - An optional pre-prayer reminder — 10 minutes before, say.

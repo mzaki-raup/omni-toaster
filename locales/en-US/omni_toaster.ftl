@@ -941,6 +941,10 @@ prayer-template-default = Use Default Text
 prayer-template-preview = Preview Toast
 # Shown after the template was saved.
 prayer-template-saved = Template saved.
+# The checkbox that gives a prayer's notification a style of its own (shape, width, background and so on), in Settings ▸ Prayer ▸ Prayer Templates.
+prayer-template-style-use = Use a custom style
+# Under the style controls of a prayer's notification. "Appearance" is the name of the settings pane, settings-section-appearance.
+prayer-template-style-hint = Only what you change here is this prayer's own. Everything else keeps following the Appearance settings.
 # The label of the dropdown that chooses what a prayer plays when it is time.
 prayer-sound-label = Sound
 # A sound choice: the short chime that ships with the app. The default.

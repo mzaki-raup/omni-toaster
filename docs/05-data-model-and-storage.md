@@ -106,6 +106,14 @@ jakim_prayer_cache (zone_code, date, hijri, imsak, fajr, syuruk, dhuha,
                     PRIMARY KEY (zone_code, date))
 ```
 
+`category.style_json` (FEAT-0097) is a prayer template's own style: a JSON object
+holding only the fields that differ from the global style, out of `shape`, `radius`,
+`width`, `opacity`, `border`, `glass`, `shadow` and `background`, in the same words
+and numbers `[toast.style]` uses in `settings.toml`. `NULL` is "the global style". A
+field this build does not know, or text that is not such an object, is read as no
+override with a logged warning. Only prayer templates write it; `animation_json` is
+written by nothing yet.
+
 `location` as built (FEAT-0056, `ot_store::location`): one row for each use, `id = 1` for
 the place Prayer uses and `id = 2` for the one Weather uses (FEAT-0072, migration 009;
 the table has no constraint on `id`, so no column was added). The weather place starts

@@ -438,7 +438,22 @@ translated. The built-in picture is the masjid picture of that prayer (Syuruk
 borrows Dhuha's). The fire and the editor's **Preview Toast** both come through
 `reminder_toast::prayer_spec`, so they cannot disagree. The toast's note, its bottom line,
 is the place the times are for (FEAT-0083); the day's source label is a fact about the
-times and is shown in Settings ▸ Prayer, not on the toast. A per-prayer **style** override is not built.
+times and is shown in Settings ▸ Prayer, not on the toast.
+
+**A prayer's own style (FEAT-0097).** "Use a custom style" in the same editor shows
+Settings ▸ Appearance's own style controls — shape, corner radius, width, opacity,
+border, glass, shadow and background — starting from the global style. What the user
+changes there is the prayer's own; what is left the same as the global style is not
+stored and keeps following it; editing one field never drops another that is
+already the prayer's own (`StyleOverride::edited` looks only at what the edit
+changed). `ot_toast::StyleOverride` holds the difference,
+`reminder_toast::prayer_spec` and `prayer_before_spec` lay it over the global style
+and clamp the result, and the Preview comes through the same function, so a style the
+preview cannot show does not exist. Height, the gradient and the border colour have no
+control in Appearance and so none here. A style override for a weather condition's
+template and for a reminder type's is **not built**, and neither is a per-template
+animation: `category.style_json` is written for prayers only and
+`category.animation_json` by nothing.
 
 **The place (FEAT-0075, FEAT-0076, FEAT-0083).** A prayer's toast, the reminder ahead of
 it and a weather toast each say where they are for as the toast's **bottom line** — its

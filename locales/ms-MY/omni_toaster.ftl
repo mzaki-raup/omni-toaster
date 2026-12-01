@@ -917,6 +917,10 @@ prayer-template-default = Guna Teks Lalai
 prayer-template-preview = Pratonton Pemberitahuan
 # Dipaparkan selepas templat disimpan.
 prayer-template-saved = Templat disimpan.
+# Kotak semak yang memberi pemberitahuan solat gaya tersendiri (bentuk, lebar, latar belakang dan sebagainya), dalam Tetapan ▸ Solat ▸ Templat Solat.
+prayer-template-style-use = Guna gaya tersuai
+# Di bawah kawalan gaya pemberitahuan solat. "Penampilan" ialah nama anak tetingkap tetapan, settings-section-appearance.
+prayer-template-style-hint = Hanya yang anda ubah di sini menjadi gaya solat ini sendiri. Yang lain terus mengikut tetapan Penampilan.
 # Label senarai juntai yang memilih apa yang dimainkan oleh sesuatu solat apabila tiba waktunya.
 prayer-sound-label = Bunyi
 # Pilihan bunyi: loceng pendek yang disertakan dengan aplikasi. Yang lalai.
