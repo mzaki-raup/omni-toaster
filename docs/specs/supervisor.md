@@ -73,7 +73,10 @@ saying where on the machine the app is kept.
   voice was chosen, every fallback taken, every rejected import and why.
 - Any subprocess output goes to the log. There are no secrets to redact
   ([ADR-011](../08-decisions.md)), but a file path from a user's import is
-  still their data and is logged as a relative path, not an absolute one.
+  still their data and is logged as a relative path, not an absolute one. A
+  sound that is played is logged by what it is — `Azan`, `File(<name>)` with the
+  name the asset store gave it, `Speech(<n> bytes)` — never by its bytes or its
+  folders (BUG-0025).
 
 ## 7. Process hygiene
 

@@ -34,7 +34,7 @@ pub const AZAN: &[u8] = include_bytes!("../../../assets/sound/azan.mp3");
 pub const AZAN_SUBUH: &[u8] = include_bytes!("../../../assets/sound/azan-subuh.mp3");
 
 /// What to play.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Clone, PartialEq, Eq)]
 pub enum Clip {
     Chime,
     Azan,
@@ -45,6 +45,25 @@ pub enum Clip {
     /// Windows' speech engine makes it (Phase 7, `docs/specs/announcements.md`
     /// §7 — speech and audio share this one output stream).
     Speech(Vec<u8>),
+}
+
+/// What the log says of a clip. Not derived: that would print every byte of a
+/// spoken announcement as a number — a quarter of a megabyte a line — and the
+/// whole path of an imported clip, whose folders are the user's (BUG-0025).
+impl std::fmt::Debug for Clip {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Chime => f.write_str("Chime"),
+            Self::Azan => f.write_str("Azan"),
+            Self::AzanSubuh => f.write_str("AzanSubuh"),
+            // The name alone: in the asset store it is the clip's hash.
+            Self::File(path) => match path.file_name() {
+                Some(name) => write!(f, "File({})", name.to_string_lossy()),
+                None => f.write_str("File(?)"),
+            },
+            Self::Speech(bytes) => write!(f, "Speech({} bytes)", bytes.len()),
+        }
+    }
 }
 
 enum Command {
@@ -367,6 +386,22 @@ mod tests {
             })
         }));
         (player, opened, flags)
+    }
+
+    #[test]
+    fn what_is_logged_of_a_clip_holds_neither_its_bytes_nor_its_folders() {
+        // A minute of speech is a quarter of a megabyte when every byte is
+        // printed as a number, and that went into the log for each
+        // announcement (BUG-0025).
+        let speech = format!("{:?}", Clip::Speech(vec![7; 100_000]));
+        assert_eq!(speech, "Speech(100000 bytes)");
+        // The folders above an imported clip are the user's; its name is the
+        // hash the asset store gave it.
+        let file = Clip::File(PathBuf::from(
+            r"C:\Users\someone\OmniToasterData\assets\0a1b2c.mp3",
+        ));
+        assert_eq!(format!("{file:?}"), "File(0a1b2c.mp3)");
+        assert_eq!(format!("{:?}", Clip::AzanSubuh), "AzanSubuh");
     }
 
     #[test]

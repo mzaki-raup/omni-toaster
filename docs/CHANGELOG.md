@@ -10,6 +10,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 ### Fixed
 
 - A crash report no longer carries the full path of the program, and neither does the log's start line: a report shows the program's folder as `<app>`, as it already showed the data folder as `<data>` (BUG-0028).
+- The log no longer grows by about a quarter of a megabyte for every spoken announcement, and no longer holds the full path of an imported sound: a clip is logged as its kind, with a spoken one's size and an imported one's file name (BUG-0025).
 
 ## 0.34.2 — 2026-12-01
 
