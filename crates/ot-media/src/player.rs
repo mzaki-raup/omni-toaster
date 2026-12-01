@@ -15,7 +15,7 @@ use std::fs::File;
 use std::io::{BufReader, Cursor, Read, Seek};
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread::JoinHandle;
 use std::time::Duration;
@@ -76,6 +76,10 @@ enum Command {
 #[derive(Debug, Default)]
 struct Shared {
     playing: AtomicBool,
+    /// Clips asked for that the thread has not answered yet. A clip counts as
+    /// playing from the moment it is asked for, not from the moment its output
+    /// has been opened (BUG-0027).
+    asked: AtomicU32,
     /// The output device could not be opened: nothing will be heard.
     no_device: AtomicBool,
 }
@@ -111,7 +115,11 @@ impl Player {
 
     /// Play `clip`, replacing whatever is playing. Returns at once.
     pub fn play(&self, clip: Clip) {
-        let _ = self.commands.send(Command::Play(clip));
+        self.shared.asked.fetch_add(1, Ordering::SeqCst);
+        if self.commands.send(Command::Play(clip)).is_err() {
+            // No thread to answer it.
+            self.shared.asked.fetch_sub(1, Ordering::SeqCst);
+        }
     }
 
     /// Stop what is playing, for a notification that was dismissed.
@@ -119,9 +127,14 @@ impl Player {
         let _ = self.commands.send(Command::Stop);
     }
 
-    /// Whether a clip is playing now.
+    /// Whether a clip is playing now, or has been asked for and is about to.
     pub fn is_playing(&self) -> bool {
-        self.shared.playing.load(Ordering::Relaxed)
+        self.is_starting() || self.shared.playing.load(Ordering::Relaxed)
+    }
+
+    /// Whether a clip has been asked for that the thread has not answered yet.
+    pub fn is_starting(&self) -> bool {
+        self.shared.asked.load(Ordering::SeqCst) > 0
     }
 
     /// Whether the output device could not be opened.
@@ -234,8 +247,10 @@ fn run(incoming: &Receiver<Command>, shared: &Shared, mut open_output: Open) {
     // look shows whether it has moved since.
     let mut suspect: Option<Duration> = None;
     loop {
+        let mut answered = false;
         match incoming.recv_timeout(Duration::from_millis(200)) {
             Ok(Command::Play(clip)) => {
+                answered = true;
                 if let Some(old) = current.take() {
                     old.stop();
                 }
@@ -313,6 +328,11 @@ fn run(incoming: &Receiver<Command>, shared: &Shared, mut open_output: Open) {
             current.as_ref().is_some_and(|player| !player.empty()),
             Ordering::Relaxed,
         );
+        // After the flag above, so there is no moment between "asked for" and
+        // "playing" when neither says so.
+        if answered {
+            shared.asked.fetch_sub(1, Ordering::SeqCst);
+        }
     }
 }
 
@@ -322,7 +342,6 @@ mod tests {
     use crate::audio;
     use std::num::NonZero;
     use std::sync::Mutex;
-    use std::sync::atomic::AtomicU32;
     use std::time::Instant;
 
     fn wait_for(what: impl Fn() -> bool) -> bool {
@@ -334,6 +353,12 @@ mod tests {
             std::thread::sleep(Duration::from_millis(20));
         }
         what()
+    }
+
+    /// The thread has answered the last `play`, and something is playing.
+    /// `is_playing` alone says yes from the moment a clip is asked for.
+    fn started(player: &Player) -> bool {
+        wait_for(|| !player.is_starting()) && player.is_playing()
     }
 
     /// Each opened output's failure flag, in the order they were opened.
@@ -405,10 +430,28 @@ mod tests {
     }
 
     #[test]
+    fn a_clip_counts_as_playing_from_the_moment_it_is_asked_for() {
+        // An output takes a moment to open. Until the thread has answered,
+        // "is something playing?" must already say yes, or an announcement
+        // asked for in the same frame replaces the Azan (BUG-0027).
+        let player = Player::start_with(Box::new(|_| {
+            std::thread::sleep(Duration::from_millis(400));
+            Err("no output".to_owned())
+        }));
+        player.play(Clip::Azan);
+        assert!(player.is_playing(), "asked for, and not yet answered");
+        assert!(player.is_starting());
+        // Answered: nothing could be opened, so nothing is playing.
+        assert!(wait_for(|| !player.is_playing()));
+        assert!(!player.is_starting());
+        assert!(player.has_no_device());
+    }
+
+    #[test]
     fn every_clip_opens_the_output_anew() {
         let (player, opened, _) = deviceless(false);
         player.play(Clip::Chime);
-        assert!(wait_for(|| player.is_playing()));
+        assert!(started(&player));
         assert_eq!(opened.load(Ordering::SeqCst), 1);
         player.stop();
         assert!(wait_for(|| !player.is_playing()));
@@ -419,7 +462,7 @@ mod tests {
             wait_for(|| opened.load(Ordering::SeqCst) == 2),
             "the second clip reused the first clip's output"
         );
-        assert!(wait_for(|| player.is_playing()), "the second clip plays");
+        assert!(started(&player), "the second clip plays");
     }
 
     #[test]
@@ -428,7 +471,7 @@ mod tests {
         // the same callback, and goes on playing where it is.
         let (player, opened, flags) = deviceless(true);
         player.play(Clip::Azan);
-        assert!(wait_for(|| player.is_playing()));
+        assert!(started(&player));
         let flag = flags.lock().expect("lock")[0].clone();
         flag.store(true, Ordering::Relaxed);
         assert!(
@@ -443,7 +486,7 @@ mod tests {
     fn an_output_that_fails_is_no_longer_playing_and_the_next_clip_opens_another() {
         let (player, opened, flags) = deviceless(false);
         player.play(Clip::Azan);
-        assert!(wait_for(|| player.is_playing()));
+        assert!(started(&player));
         // Windows takes the output away: its stream reports the error, and
         // the clip on it stands still.
         flags.lock().expect("lock")[0].store(true, Ordering::Relaxed);
@@ -453,7 +496,7 @@ mod tests {
         );
         player.play(Clip::Chime);
         assert!(wait_for(|| opened.load(Ordering::SeqCst) == 2));
-        assert!(wait_for(|| player.is_playing()));
+        assert!(started(&player));
         // The first output's flag is not the second's.
         std::thread::sleep(Duration::from_millis(450));
         assert!(player.is_playing(), "an old failure stopped the new output");
@@ -479,8 +522,10 @@ mod tests {
         player.play(Clip::File(PathBuf::from("D:/no/such/clip.mp3")));
         // Whatever the machine has — a device or none — this must come back to
         // not playing, with the thread alive to take the next command.
-        std::thread::sleep(Duration::from_millis(400));
-        assert!(!player.is_playing(), "a missing file plays nothing");
+        assert!(
+            wait_for(|| !player.is_playing()),
+            "a missing file plays nothing"
+        );
         player.stop();
     }
 
@@ -490,7 +535,11 @@ mod tests {
         player.play(Clip::Chime);
         // Either it plays, or there is no device and the player reports it:
         // never a silent third state.
-        let settled = wait_for(|| player.is_playing() || player.has_no_device());
+        assert!(
+            wait_for(|| !player.is_starting()),
+            "the thread never answered"
+        );
+        let settled = player.is_playing() || player.has_no_device();
         assert!(settled, "neither playing nor reporting no device");
         if player.is_playing() {
             player.stop();

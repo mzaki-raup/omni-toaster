@@ -93,7 +93,10 @@ and an Azan clip cannot fight over the device. Speech and audio both run off
 the UI thread.
 
 When Azan and an announcement collide, the announcement is dropped and logged;
-Azan is never interrupted or mixed.
+Azan is never interrupted or mixed. "Collide" includes the same moment: a sound
+counts as playing from the instant it is asked for, before its output has
+opened, so an announcement asked for in the same frame is dropped too
+(BUG-0027).
 
 ## 8. Settings
 
