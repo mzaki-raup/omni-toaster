@@ -781,6 +781,30 @@ decoders. Playback cannot be proved by a test: the player's tests show it starts
 and stops, or that the machine has no output and says so, and the audible check
 is the app's.
 
+**Amended 2026-12-01 (BUG-0024): the output is opened for every clip, not
+once.** "Opened on the first clip" meant one WASAPI stream kept for the life of
+the app. Windows can take such a stream away — another program holding the
+device exclusively, a changed format, a device unplugged — and when it does,
+`cpal`'s audio thread reports the error once and ends; `rodio` printed that
+error to a stderr the windowed exe does not have, the player went on logging
+"playing a clip" into a stream nobody heard, and a clip left on it counted as
+playing for ever. The owner met it as every sound going silent while a video
+streamed, sometimes until a restart. Now the player's thread **opens the
+default output anew for each clip** and drops the one before, so a clip goes to
+whatever is the default at that moment and a lost output costs at most the clip
+that was playing. The stream's error callback logs through `tracing` and marks
+that output suspect. The same callback also carries a notice that is not an
+end — when Windows chooses another default device, `cpal` says so and the
+stream plays on where it is — and the two cannot be told apart by their kind,
+so the thread judges by the clip: one that has moved by the next look (200 ms)
+plays on, one that stands still is on a dead output, which is dropped with it,
+so `is_playing` is true only of something that can be heard. A clip already
+playing is therefore not cut when the default device changes; the next clip
+goes to the new default. Opening keeps
+`rodio`'s own order — the default device, then any other that opens. What this
+does not do: while another program holds a device exclusively Windows gives no
+other program its sound, and nothing here can change that.
+
 **Update 2026-11-26 (CR-0008): the default is now the Azan.** The owner asked that
 every prayer's call be the Azan, Subuh's own for Fajr, and chose to do it before
 the licence is settled. A prayer whose template chose no sound now plays

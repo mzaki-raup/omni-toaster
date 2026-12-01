@@ -87,7 +87,8 @@ announcement is dropped, not queued — an hour announced an hour late is wrong.
 
 ## 7. Audio
 
-`rodio` for playback. One output stream owned by `ot-media`, so an announcement
+`rodio` for playback. One output stream at a time, owned by `ot-media` and
+opened anew for each clip (ADR-022's amendment, BUG-0024), so an announcement
 and an Azan clip cannot fight over the device. Speech and audio both run off
 the UI thread.
 

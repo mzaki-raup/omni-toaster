@@ -1,7 +1,11 @@
 //! Playing a clip, on a thread of its own (FEAT-0060, ADR-022).
 //!
-//! One thread owns the one output device, opened on the first clip rather than
-//! at start, so a machine with no speakers costs nothing until something plays.
+//! One thread owns the sound output, opened for each clip rather than at
+//! start or once: a machine with no speakers costs nothing until something
+//! plays, every clip goes to the output that is the default *now*, and an
+//! output Windows has taken away — another program holding the device, a
+//! changed format, an unplugged speaker — costs one clip, not every clip until
+//! a restart (BUG-0024).
 //! A new clip replaces the one playing: an Azan is not mixed with anything
 //! (`docs/specs/announcements.md` §7). Playback never runs past
 //! [`crate::audio::MAX_SECONDS`], and a clip that cannot be opened or played is
@@ -67,12 +71,16 @@ pub struct Player {
 impl Player {
     /// Start the thread. Opens no device yet.
     pub fn start() -> Self {
+        Self::start_with(Box::new(open_default))
+    }
+
+    fn start_with(open_output: Open) -> Self {
         let (commands, incoming) = channel();
         let shared = Arc::new(Shared::default());
         let for_thread = shared.clone();
         let thread = std::thread::Builder::new()
             .name("audio".into())
-            .spawn(move || run(&incoming, &for_thread))
+            .spawn(move || run(&incoming, &for_thread, open_output))
             .map_err(|error| tracing::error!(%error, "the audio thread could not be started"))
             .ok();
         Self {
@@ -112,56 +120,125 @@ impl Drop for Player {
     }
 }
 
-/// Start `reader` on `sink`, capped at ten minutes.
-fn start_reader<R>(
-    sink: &rodio::stream::MixerDeviceSink,
-    reader: R,
-) -> Result<rodio::Player, String>
+/// An open sound output. Clips are mixed into `mixer`, and are heard for as
+/// long as this is kept.
+struct Output {
+    mixer: rodio::mixer::Mixer,
+    /// The device's stream, which ends when dropped.
+    _stream: Box<dyn std::any::Any>,
+}
+
+/// Opens the output. The flag is set, from the output's own thread, when the
+/// output this call opened reports an error — which may be its end, or only a
+/// notice (Windows chose another default device) from a stream that plays on.
+type Open = Box<dyn FnMut(&Arc<AtomicBool>) -> Result<Output, String> + Send>;
+
+/// The default output as Windows has it now, or failing that any other output
+/// that opens — what `rodio`'s `open_default_sink` does, except that the
+/// stream's errors are logged and reported instead of printed to a stderr the
+/// app does not have.
+fn open_default(failed: &Arc<AtomicBool>) -> Result<Output, String> {
+    use rodio::cpal::traits::HostTrait as _;
+    use rodio::{DeviceSinkBuilder, DeviceTrait as _};
+
+    let failed = failed.clone();
+    let on_error = move |error: rodio::CpalError| {
+        tracing::warn!(%error, "the audio output reported an error");
+        failed.store(true, Ordering::Relaxed);
+    };
+    let mut sink = DeviceSinkBuilder::from_default_device()
+        .and_then(|builder| builder.with_error_callback(on_error.clone()).open_stream())
+        .or_else(|first| {
+            let devices = match rodio::cpal::default_host().output_devices() {
+                Ok(devices) => devices,
+                Err(error) => {
+                    tracing::warn!(%error, "the audio outputs could not be listed");
+                    return Err(first);
+                }
+            };
+            devices
+                .filter(|device| {
+                    device
+                        .description()
+                        .is_ok_and(|about| about.driver().is_some_and(|driver| driver != "null"))
+                })
+                .find_map(|device| {
+                    DeviceSinkBuilder::from_device(device)
+                        .and_then(|builder| {
+                            builder
+                                .with_error_callback(on_error.clone())
+                                .open_sink_or_fallback()
+                        })
+                        .ok()
+                })
+                .ok_or(first)
+        })
+        .map_err(|error| error.to_string())?;
+    sink.log_on_drop(false);
+    Ok(Output {
+        mixer: sink.mixer().clone(),
+        _stream: Box::new(sink),
+    })
+}
+
+/// Start `reader` on `mixer`, capped at ten minutes.
+fn start_reader<R>(mixer: &rodio::mixer::Mixer, reader: R) -> Result<rodio::Player, String>
 where
     R: Read + Seek + Send + Sync + 'static,
 {
     let decoder = rodio::Decoder::new(reader).map_err(|error| error.to_string())?;
-    let player = rodio::Player::connect_new(sink.mixer());
+    let player = rodio::Player::connect_new(mixer);
     player.append(decoder.take_duration(Duration::from_secs(MAX_SECONDS)));
     Ok(player)
 }
 
-fn open(sink: &rodio::stream::MixerDeviceSink, clip: &Clip) -> Result<rodio::Player, String> {
+fn open(mixer: &rodio::mixer::Mixer, clip: &Clip) -> Result<rodio::Player, String> {
     match clip {
-        Clip::Chime => start_reader(sink, Cursor::new(CHIME)),
-        Clip::Azan => start_reader(sink, Cursor::new(AZAN)),
-        Clip::AzanSubuh => start_reader(sink, Cursor::new(AZAN_SUBUH)),
+        Clip::Chime => start_reader(mixer, Cursor::new(CHIME)),
+        Clip::Azan => start_reader(mixer, Cursor::new(AZAN)),
+        Clip::AzanSubuh => start_reader(mixer, Cursor::new(AZAN_SUBUH)),
         Clip::File(path) => {
             let file = File::open(path).map_err(|error| error.to_string())?;
-            start_reader(sink, BufReader::new(file))
+            start_reader(mixer, BufReader::new(file))
         }
-        Clip::Speech(bytes) => start_reader(sink, Cursor::new(bytes.clone())),
+        Clip::Speech(bytes) => start_reader(mixer, Cursor::new(bytes.clone())),
     }
 }
 
-fn run(incoming: &Receiver<Command>, shared: &Shared) {
-    let mut sink: Option<rodio::stream::MixerDeviceSink> = None;
+fn run(incoming: &Receiver<Command>, shared: &Shared, mut open_output: Open) {
+    let mut output: Option<Output> = None;
     let mut current: Option<rodio::Player> = None;
+    // Set by the open output when it reports an error; each output has its
+    // own, so one that fails late cannot be mistaken for its successor.
+    let mut failed = Arc::new(AtomicBool::new(false));
+    // Where the clip was when the output reported an error, until the next
+    // look shows whether it has moved since.
+    let mut suspect: Option<Duration> = None;
     loop {
         match incoming.recv_timeout(Duration::from_millis(200)) {
             Ok(Command::Play(clip)) => {
                 if let Some(old) = current.take() {
                     old.stop();
                 }
-                if sink.is_none() {
-                    match rodio::DeviceSinkBuilder::open_default_sink() {
-                        Ok(opened) => {
-                            shared.no_device.store(false, Ordering::Relaxed);
-                            sink = Some(opened);
-                        }
-                        Err(error) => {
-                            shared.no_device.store(true, Ordering::Relaxed);
-                            tracing::warn!(%error, "no audio output could be opened");
-                        }
+                // Opened anew for every clip. An output kept from an earlier
+                // clip may have been taken away since, and says so only on a
+                // thread that has ended; and it stays on the device that was
+                // the default then (BUG-0024).
+                drop(output.take());
+                failed = Arc::new(AtomicBool::new(false));
+                suspect = None;
+                match open_output(&failed) {
+                    Ok(opened) => {
+                        shared.no_device.store(false, Ordering::Relaxed);
+                        output = Some(opened);
+                    }
+                    Err(error) => {
+                        shared.no_device.store(true, Ordering::Relaxed);
+                        tracing::warn!(%error, "no audio output could be opened");
                     }
                 }
-                if let Some(sink) = &sink {
-                    match open(sink, &clip) {
+                if let Some(output) = &output {
+                    match open(&output.mixer, &clip) {
                         Ok(player) => {
                             tracing::info!(?clip, "playing a clip");
                             current = Some(player);
@@ -179,6 +256,40 @@ fn run(incoming: &Receiver<Command>, shared: &Shared) {
             Ok(Command::Quit) | Err(RecvTimeoutError::Disconnected) => break,
             Err(RecvTimeoutError::Timeout) => {}
         }
+        if output.is_some() && failed.load(Ordering::Relaxed) {
+            let position = current
+                .as_ref()
+                .filter(|player| !player.empty())
+                .map(rodio::Player::get_pos);
+            match (position, suspect) {
+                // A clip is on it. The error is the output's end if the clip
+                // stands still; if it moves, the output only said that Windows
+                // chose another default device, and plays on where it is.
+                (Some(now), None) => suspect = Some(now),
+                (Some(now), Some(before)) if now > before => {
+                    failed.store(false, Ordering::Relaxed);
+                    suspect = None;
+                    tracing::info!("the audio output reported an error and plays on");
+                }
+                // The clip has not moved: nothing more will be heard from this
+                // output, and a clip left on it would count as playing for ever.
+                (Some(_), Some(_)) => {
+                    current = None;
+                    output = None;
+                    suspect = None;
+                    tracing::warn!(
+                        "the audio output stopped working; the next clip opens it again"
+                    );
+                }
+                // Nothing is playing; the next clip opens an output anyway.
+                (None, _) => {
+                    current = None;
+                    output = None;
+                    suspect = None;
+                    tracing::info!("the idle audio output reported an error and was closed");
+                }
+            }
+        }
         shared.playing.store(
             current.as_ref().is_some_and(|player| !player.empty()),
             Ordering::Relaxed,
@@ -190,6 +301,9 @@ fn run(incoming: &Receiver<Command>, shared: &Shared) {
 mod tests {
     use super::*;
     use crate::audio;
+    use std::num::NonZero;
+    use std::sync::Mutex;
+    use std::sync::atomic::AtomicU32;
     use std::time::Instant;
 
     fn wait_for(what: impl Fn() -> bool) -> bool {
@@ -201,6 +315,113 @@ mod tests {
             std::thread::sleep(Duration::from_millis(20));
         }
         what()
+    }
+
+    /// Each opened output's failure flag, in the order they were opened.
+    type Flags = Arc<Mutex<Vec<Arc<AtomicBool>>>>;
+
+    /// Stops the thread that reads a test output when the output is dropped.
+    struct Reading(Arc<AtomicBool>);
+
+    impl Drop for Reading {
+        fn drop(&mut self) {
+            self.0.store(true, Ordering::Relaxed);
+        }
+    }
+
+    /// A player whose output has no device behind it. Counts the outputs
+    /// opened and keeps each one's failure flag for the test to set. With
+    /// `read` false nothing reads the mixer, as when Windows has taken the
+    /// output away: a clip on it stands still for ever. With `read` true a
+    /// thread reads it as a device would, so a clip on it moves.
+    fn deviceless(read: bool) -> (Player, Arc<AtomicU32>, Flags) {
+        let opened = Arc::new(AtomicU32::new(0));
+        let flags = Arc::new(Mutex::new(Vec::new()));
+        let (count, kept) = (opened.clone(), flags.clone());
+        let player = Player::start_with(Box::new(move |failed| {
+            count.fetch_add(1, Ordering::SeqCst);
+            kept.lock().expect("lock").push(failed.clone());
+            let two = NonZero::new(2).expect("two channels");
+            let rate = NonZero::new(48_000).expect("a sample rate");
+            let (mixer, mut source) = rodio::mixer::mixer(two, rate);
+            if !read {
+                return Ok(Output {
+                    mixer,
+                    _stream: Box::new(source),
+                });
+            }
+            let stop = Arc::new(AtomicBool::new(false));
+            let stopped = stop.clone();
+            std::thread::spawn(move || {
+                while !stopped.load(Ordering::Relaxed) {
+                    // A tenth of a second of sound, then a short rest.
+                    for _ in 0..9_600 {
+                        let _ = source.next();
+                    }
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+            });
+            Ok(Output {
+                mixer,
+                _stream: Box::new(Reading(stop)),
+            })
+        }));
+        (player, opened, flags)
+    }
+
+    #[test]
+    fn every_clip_opens_the_output_anew() {
+        let (player, opened, _) = deviceless(false);
+        player.play(Clip::Chime);
+        assert!(wait_for(|| player.is_playing()));
+        assert_eq!(opened.load(Ordering::SeqCst), 1);
+        player.stop();
+        assert!(wait_for(|| !player.is_playing()));
+        // The first output may have been taken away since, or no longer be the
+        // default: the second clip does not reuse it (BUG-0024).
+        player.play(Clip::Chime);
+        assert!(
+            wait_for(|| opened.load(Ordering::SeqCst) == 2),
+            "the second clip reused the first clip's output"
+        );
+        assert!(wait_for(|| player.is_playing()), "the second clip plays");
+    }
+
+    #[test]
+    fn an_error_from_an_output_that_plays_on_does_not_stop_the_clip() {
+        // Windows chose another default device: the stream says so through
+        // the same callback, and goes on playing where it is.
+        let (player, opened, flags) = deviceless(true);
+        player.play(Clip::Azan);
+        assert!(wait_for(|| player.is_playing()));
+        let flag = flags.lock().expect("lock")[0].clone();
+        flag.store(true, Ordering::Relaxed);
+        assert!(
+            wait_for(|| !flag.load(Ordering::Relaxed)),
+            "the error was never judged"
+        );
+        assert!(player.is_playing(), "a clip that was moving was stopped");
+        assert_eq!(opened.load(Ordering::SeqCst), 1);
+    }
+
+    #[test]
+    fn an_output_that_fails_is_no_longer_playing_and_the_next_clip_opens_another() {
+        let (player, opened, flags) = deviceless(false);
+        player.play(Clip::Azan);
+        assert!(wait_for(|| player.is_playing()));
+        // Windows takes the output away: its stream reports the error, and
+        // the clip on it stands still.
+        flags.lock().expect("lock")[0].store(true, Ordering::Relaxed);
+        assert!(
+            wait_for(|| !player.is_playing()),
+            "a clip on a dead output still counts as playing"
+        );
+        player.play(Clip::Chime);
+        assert!(wait_for(|| opened.load(Ordering::SeqCst) == 2));
+        assert!(wait_for(|| player.is_playing()));
+        // The first output's flag is not the second's.
+        std::thread::sleep(Duration::from_millis(450));
+        assert!(player.is_playing(), "an old failure stopped the new output");
     }
 
     #[test]

@@ -7,7 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 ## Unreleased
 
-- (nothing yet)
+### Fixed
+
+- Every sound could go silent while a video was streaming and stay silent until OmniToaster was restarted, though the toasts still appeared: the sound output was opened once and kept, and when Windows took it away the app went on playing into it. The output is now opened anew for each sound, and an output that fails is logged and dropped (BUG-0024).
 
 ## 0.34.1 — 2026-12-01
 

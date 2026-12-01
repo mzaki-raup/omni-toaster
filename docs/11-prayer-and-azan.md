@@ -466,7 +466,9 @@ As built in the scheduler (FEAT-0058, `ot_sched`):
   dismissed, or when a persistent one closes at its cap; a toast given its own
   duration leaves the sound playing to its end, and Dismiss stops it (FEAT-0090).
   Play Sound in Settings lets the user hear it.
-  One thread owns the one output device, opened on the first clip; a new clip
+  One thread owns the sound output and opens it anew for each clip, so a clip
+  goes to the output that is the default at that moment and one Windows has
+  taken away is not played into for ever (BUG-0024, ADR-022); a new clip
   replaces the old. Quiet hours and the announcements' own audio come later.
 - **Template pickers** (FEAT-0088). Each prayer's template has three dropdowns on one
   shared shape (`ot_ui::library_picker`): **Icon** (the header's small picture; Icons and
