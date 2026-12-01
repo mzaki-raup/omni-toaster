@@ -57,7 +57,10 @@ A crash report contains: the app version, the OS build, the last 200 log lines,
 and the panic message or exit status. **No personal data** — no reminder
 titles, no coordinates, no file names from imports
 ([06-security-and-privacy.md](../06-security-and-privacy.md)). Reports stay
-local and are never uploaded.
+local and are never uploaded. A path in the log tail is rewritten as the report
+is built: the data folder becomes `<data>` and the folder the program is in
+becomes `<app>` (BUG-0028), so a report can be shown to someone else without
+saying where on the machine the app is kept.
 
 ## 6. Logging
 

@@ -7,7 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 ## Unreleased
 
-- (nothing yet)
+### Fixed
+
+- A crash report no longer carries the full path of the program, and neither does the log's start line: a report shows the program's folder as `<app>`, as it already showed the data folder as `<data>` (BUG-0028).
 
 ## 0.34.2 — 2026-12-01
 

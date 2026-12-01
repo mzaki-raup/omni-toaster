@@ -99,7 +99,7 @@ the table. Reviewed 2026-11-30 (FEAT-0094); no open finding, one accepted risk.
 | A hostile update | minisign over `manifest.json` before a byte is trusted, then size + SHA-256 per asset, staged and rolled back | `ot_update::verify`/`chain` tests (tampered manifest, substituted and oversize download, replayed version) |
 | User text in SQL | parameterized statements only; no SQL is built by formatting | `ot_store` — queries are literal strings with `params!` |
 | Location | the IP guess is consent-gated and disablable; coordinates are rounded before any weather request | `ot_prayer::chain`, `ot_weather::fetch` tests |
-| Crash reports | local only, never uploaded; version/host/exit/panic and the last 200 log lines; the data root is redacted, and reminder titles, coordinates and file names are not logged in the first place | `ot_core::logging` tests (redaction, no absolute path) |
+| Crash reports | local only, never uploaded; version/host/exit/panic and the last 200 log lines; the data root and the folder the program is in are redacted (`<data>`, `<app>`), and reminder titles, coordinates and file names are not logged in the first place | `ot_core::logging` tests (redaction, no absolute path) |
 | Dependencies | `cargo deny` (advisories, licences, sources) in the gate and CI, plus `cargo audit` in CI | gate |
 
 **Accepted risk:** the exe is not code-signed, so SmartScreen may warn on first
