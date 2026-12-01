@@ -1793,7 +1793,7 @@ window to open; FEAT-0016 needs both so it has something to re-render.
 
 ---
 
-## v0.0.1 — In-Progress
+## v0.0.1 — Done 2026-11-30
 
 Phase 0, Foundation. The Phase 0 exit criteria from `PROPOSAL.md` §13: the app
 starts in English and in Malay, writes a log, the locale key parity check
@@ -2160,18 +2160,18 @@ fatal: unable to access '***/': The requested URL returned error: 403
 
 ### FEAT-0008 · In-app updater
 - **State:** Pending · **Spec:** docs/specs/updater.md · **Phase:** 9
-- [ ] Fetch `manifest.json` over HTTPS on a schedule and on demand from Settings → About
-- [ ] Verify the detached rsign signature against a public key embedded in the exe **before** reading the manifest's contents as trustworthy
-- [ ] Compare the manifest version with `CARGO_PKG_VERSION` by semver, not by string
-- [ ] Download the bare `OmniToaster.exe` (not the zip — the zip is the manual path, see `docs/specs/updater.md` §3), check its SHA-256 against the manifest, and stage it beside the running exe as `OmniToaster.exe.new`
-- [ ] Replace the running exe on restart, leaving `OmniToasterData/` untouched
-- [ ] Never update silently: the user is told what version, what size and what changed, and chooses
-- [ ] A failed signature or digest is reported and abandoned — never retried against an unsigned asset, never fallen back to an unverified download
-- [ ] Test: a manifest with a bad signature is refused; a good manifest with a mismatched digest is refused; an equal or older version offers no update; a newer one does; the staged-replace path is exercised against a fixture
-- [ ] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test
-- [ ] App: `--data-dir ./tmp-data` — install the previous release on a clean machine, let it find the current one, accept, and confirm the new version starts with its data intact; then point it at a tampered manifest and confirm it refuses
-- [ ] Docs: spec · README · CHANGELOG · CHECKLIST · GOTCHAS
-- **Notes:** The owner has made this a requirement, not an option: it is a Phase 9 deliverable with its own exit criterion in `PROPOSAL.md` §13, and the asset contract it depends on is in §12. It stays in the Backlog until Phase 9 opens as a task version.
+- [x] Fetch `manifest.json` over HTTPS on a schedule and on demand from Settings → About — FEAT-0077 (the check) and FEAT-0080: Check Now and an optional once-a-day check, in **Settings ▸ Updates** rather than About
+- [x] Verify the detached rsign signature against a public key embedded in the exe **before** reading the manifest's contents as trustworthy — FEAT-0078: `verify::verify_manifest`, the key embedded with `include_str!`; a real release's manifest verified against it
+- [x] Compare the manifest version with `CARGO_PKG_VERSION` by semver, not by string — FEAT-0077 and FEAT-0078: semver; a manifest not newer than the running version is refused
+- [x] Download the bare `OmniToaster.exe` (not the zip — the zip is the manual path, see `docs/specs/updater.md` §3), check its SHA-256 against the manifest, and stage it beside the running exe as `OmniToaster.exe.new` — FEAT-0078: `Downloader::download` and `stage`; made live against both forges on 2026-11-27
+- [x] Replace the running exe on restart, leaving `OmniToasterData/` untouched — FEAT-0079: the update helper (`--apply-update`) with rollback. The owner's installed copy has since updated itself in place many times: its log has `removed the program the last update replaced` thirteen times on 29 and 30 November alone
+- [ ] Never update silently: the user is told what version, what size and what changed, and chooses — built except for the size (FEAT-0080): the pane says "Version X is available.", links the release notes, and installs only on **Download and Install**; an automatic check only looks. **The size is not shown**, and `docs/specs/updater.md` ("told what version is being installed, and asked") does not ask for it
+- [x] A failed signature or digest is reported and abandoned — never retried against an unsigned asset, never fallen back to an unverified download — FEAT-0078: each has its own sentence in the pane (FEAT-0080), and the signature check and the digest check were each broken on purpose and caught
+- [x] Test: a manifest with a bad signature is refused; a good manifest with a mismatched digest is refused; an equal or older version offers no update; a newer one does; the staged-replace path is exercised against a fixture — FEAT-0077 (20 tests), FEAT-0078 (46 in all) and FEAT-0079 (12 unit and 4 with real copies of the exe)
+- [x] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test — ran green under each of FEAT-0077 to FEAT-0081
+- [ ] App: `--data-dir ./tmp-data` — install the previous release on a clean machine, let it find the current one, accept, and confirm the new version starts with its data intact; then point it at a tampered manifest and confirm it refuses — **not made as written.** What was: the owner's installed copy finds, downloads, swaps and restarts on each new release with its data intact (its log, above); a tampered manifest is refused in the tests against a local server (FEAT-0078), never through the running app; no clean machine was used
+- [x] Docs: spec · README · CHANGELOG · CHECKLIST · GOTCHAS — `docs/specs/updater.md`, ADR-024, `docs/09`, both READMEs with the pane's screenshots, CHANGELOG, and the CHECKLIST's In-app updater row, under those items
+- **Notes:** The owner has made this a requirement, not an option: it is a Phase 9 deliverable with its own exit criterion in `PROPOSAL.md` §13, and the asset contract it depends on is in §12. It stays in the Backlog until Phase 9 opens as a task version. **2026-12-01: superseded, and still marked Pending.** The work was split into FEAT-0077 to FEAT-0081 under `v0.7.0` (Done 2026-11-30), which says so in its heading, and the CHECKLIST has had "In-app updater" Completed since; this block was never brought in step. The boxes above are ticked where the superseding items record the check, each with its item. Two stay open: the size the user was to be told, which the later design and the spec dropped, and the App check as it was written here. Whether to close this item with those two open is the owner's call — nothing may tick them on anyone's say-so (`## Format`).
 
 ---
 
