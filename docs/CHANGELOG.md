@@ -7,13 +7,16 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 ## Unreleased
 
+- (nothing yet)
+
+## 0.34.3 — 2026-12-01
+
 ### Fixed
 
-- A crash report no longer carries the full path of the program, and neither does the log's start line: a report shows the program's folder as `<app>`, as it already showed the data folder as `<data>` (BUG-0028).
-- The log no longer grows by about a quarter of a megabyte for every spoken announcement, and no longer holds the full path of an imported sound: a clip is logged as its kind, with a spoken one's size and an imported one's file name (BUG-0025).
-- An announcement due at the same moment as an Azan, or any other sound, no longer replaces it: a sound counts as playing from the moment it is asked for, not from the moment its output has opened (BUG-0027).
-- When a sound you asked for cannot be played because Windows has no usable sound output, the app now says so: in the Settings window's status line for Play Sound and Preview Toast, and under Speak Now for an announcement, in place of "Spoken by …". It used to say nothing (BUG-0026).
-- Translation: one new sentence, `error-no-sound-output`, in English and Bahasa Melayu (BUG-0026).
+- Say so when a sound that was asked for has no output to play on (19239bca)
+- A clip counts as playing from the moment it is asked for (08b1cca4)
+- A clip is logged by its kind, not by its bytes or its path (a5c90963)
+- A crash report no longer names the folder the program is in (6c3d4291)
 
 ## 0.34.2 — 2026-12-01
 
