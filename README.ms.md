@@ -363,6 +363,17 @@ Dalam bahasa Melayu, tanpa rangkaian dan tanpa cache, jadi waktunya dikira dan
 labelnya menyatakan demikian:
 [settings-prayer-ms.png](docs/screenshots/settings-prayer-ms.png).
 
+Templat satu solat dengan **Guna gaya tersuai** dihidupkan — Subuh berbentuk pil
+dengan latar belakang hijau tua, kelegapannya masih yang ditetapkan oleh Penampilan —
+dan toast yang dihasilkannya:
+
+![Tetapan ▸ Solat ▸ Templat Solat dengan gaya tersuai bagi Subuh](docs/screenshots/settings-prayer-style-ms.png)
+
+![Toast Subuh dengan bentuk pil dan latar belakang hijaunya sendiri](docs/screenshots/prayer-toast-style-ms.png)
+
+Dalam bahasa Inggeris: [settings-prayer-style.png](docs/screenshots/settings-prayer-style.png)
+dan [prayer-toast-style.png](docs/screenshots/prayer-toast-style.png).
+
 Tetapan ▸ Cuaca: suisnya, lokasi cuaca itu sendiri (bermula sebagai lokasi waktu
 solat dan tidak lagi mengikutinya), kekerapan semakan, bacaan semasa, serta kelas
 keadaan yang diberitahu apabila berubah:

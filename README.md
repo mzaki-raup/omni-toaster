@@ -333,6 +333,16 @@ In Bahasa Melayu, with no network and nothing cached, so the times are
 calculated and the label says so:
 [settings-prayer-ms.png](docs/screenshots/settings-prayer-ms.png).
 
+A prayer's template with **Use a custom style** on — Fajr as a pill on a dark green
+background, its opacity still the one Appearance sets — and the toast it makes:
+
+![Settings ▸ Prayer ▸ Prayer Templates with a custom style for Fajr](docs/screenshots/settings-prayer-style.png)
+
+![Fajr's toast with its own pill shape and green background](docs/screenshots/prayer-toast-style.png)
+
+In Bahasa Melayu: [settings-prayer-style-ms.png](docs/screenshots/settings-prayer-style-ms.png)
+and [prayer-toast-style-ms.png](docs/screenshots/prayer-toast-style-ms.png).
+
 Settings ▸ Weather: the switch, the place the weather is for (its own, started
 from the prayer place and no longer following it), how often to check, the
 current reading, and the condition classes a change is told about:
