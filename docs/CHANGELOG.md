@@ -7,7 +7,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 ## Unreleased
 
-- (nothing yet)
+### Fixed
+
+- From 1 December no JAKIM prayer times could be fetched for a zone whose next year JAKIM had published — six of the seven zones tried: e-Solat answers HTTP 500 to a request that runs into a year it has published, and the app asked for today to the end of January in one request, so it fell back to calculated times. A request no longer crosses 31 December; in December, January is asked for by itself and looked for daily until JAKIM publishes it (BUG-0023).
 
 ## 0.34.0 — 2026-12-01
 

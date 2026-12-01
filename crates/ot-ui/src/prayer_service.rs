@@ -365,7 +365,36 @@ impl Engine {
                     return;
                 }
                 StoreCache(store).store(zone, &fetched.days, now);
-                let after = fetch::next_after_success(&fetched);
+                let mut after = fetch::next_after_success(&fetched);
+                // In December, January is a request of its own: e-Solat
+                // refuses a range that crosses the year's end (BUG-0023).
+                if let Some(january) = fetch::next_year(today) {
+                    match self.fetch.fetch(zone, january, &self.cancel) {
+                        Ok(more) => {
+                            if self.cancel.is_cancelled() {
+                                return;
+                            }
+                            StoreCache(store).store(zone, &more.days, now);
+                            after = after.min(fetch::next_after_success(&more));
+                            tracing::info!(
+                                zone,
+                                days = more.days.len(),
+                                "fetched next year's prayer times"
+                            );
+                        }
+                        Err(FetchError::Cancelled) => return,
+                        // Not published yet, or it failed: this year's days
+                        // are in, so January is looked for again tomorrow.
+                        Err(FetchError::NoRecord) => {
+                            after = fetch::DAILY;
+                            tracing::info!(zone, "next year's prayer times are not published yet");
+                        }
+                        Err(error) => {
+                            after = fetch::DAILY;
+                            tracing::warn!(zone, %error, "next year's prayer times were not had");
+                        }
+                    }
+                }
                 self.failures = 0;
                 self.retry_at = None;
                 if let Err(error) = store.set_setting(
@@ -575,17 +604,42 @@ mod tests {
         text.parse().expect("an instant")
     }
 
-    fn november() -> Vec<PrayerDay> {
-        match jakim::parse(SGR01.as_bytes()).expect("parses") {
+    fn days(text: &str) -> Vec<PrayerDay> {
+        match jakim::parse(text.as_bytes()).expect("parses") {
             Response::Days { days, .. } => days,
             Response::NoRecord => panic!("no record"),
         }
     }
 
-    /// A fetch that answers what it is told and counts its calls.
+    fn november() -> Vec<PrayerDay> {
+        days(SGR01)
+    }
+
+    fn december() -> Vec<PrayerDay> {
+        days(include_str!(
+            "../../ot-prayer/tests/fixtures/esolat-2026-11-20/SGR01-duration-december.json"
+        ))
+    }
+
+    /// January 2027 as e-Solat gave it on 1 December 2026 — for WLY01, since
+    /// SGR01's was not published that day. The stub answers for any zone.
+    fn january() -> Vec<PrayerDay> {
+        days(include_str!(
+            "../../ot-prayer/tests/fixtures/esolat-2026-12-01/WLY01-duration-january.json"
+        ))
+    }
+
+    type Answer = Result<Vec<PrayerDay>, FetchError>;
+
+    /// A fetch that answers what it is told and counts its calls. Like
+    /// e-Solat with the next year published, it refuses a range that crosses
+    /// a year's end (BUG-0023).
     #[derive(Clone)]
     struct StubFetch {
         answer: Arc<Mutex<Result<Vec<PrayerDay>, FetchError>>>,
+        /// What a range starting in January answers, when not `answer`.
+        january: Arc<Mutex<Option<Answer>>>,
+        asked: Arc<Mutex<Vec<Range>>>,
         calls: Arc<AtomicU32>,
     }
 
@@ -593,8 +647,16 @@ mod tests {
         fn new(answer: Result<Vec<PrayerDay>, FetchError>) -> Self {
             Self {
                 answer: Arc::new(Mutex::new(answer)),
+                january: Arc::new(Mutex::new(None)),
+                asked: Arc::new(Mutex::new(Vec::new())),
                 calls: Arc::new(AtomicU32::new(0)),
             }
+        }
+        fn january(&self, answer: Result<Vec<PrayerDay>, FetchError>) {
+            *self.january.lock().expect("lock") = Some(answer);
+        }
+        fn asked(&self) -> Vec<Range> {
+            self.asked.lock().expect("lock").clone()
         }
         fn calls(&self) -> u32 {
             self.calls.load(Ordering::SeqCst)
@@ -607,16 +669,21 @@ mod tests {
     impl Fetch for StubFetch {
         fn fetch(&self, zone: &str, range: Range, _: &Cancel) -> Result<Fetched, FetchError> {
             self.calls.fetch_add(1, Ordering::SeqCst);
-            self.answer
-                .lock()
-                .expect("lock")
-                .clone()
-                .map(|days| Fetched {
-                    zone: zone.to_owned(),
-                    days,
-                    rejected: Vec::new(),
-                    requested: range,
-                })
+            self.asked.lock().expect("lock").push(range);
+            if range.start.year() != range.end.year() {
+                return Err(FetchError::Http(500));
+            }
+            let january = self.january.lock().expect("lock").clone();
+            let answer = match january {
+                Some(answer) if range.start.month() == 1 => answer,
+                _ => self.answer.lock().expect("lock").clone(),
+            };
+            answer.map(|days| Fetched {
+                zone: zone.to_owned(),
+                days,
+                rejected: Vec::new(),
+                requested: range,
+            })
         }
     }
 
@@ -764,6 +831,78 @@ mod tests {
         // A day later the daily check (the answer stopped short) is due.
         rig.engine.run(at("2026-11-21T02:00:00Z"));
         assert_eq!(rig.fetch.calls(), 2);
+    }
+
+    /// 09:00 on 1 December in Kuala Lumpur.
+    const DECEMBER: &str = "2026-12-01T01:00:00Z";
+
+    fn civil(y: i16, m: i8, d: i8) -> jiff::civil::Date {
+        jiff::civil::Date::new(y, m, d).expect("a real date")
+    }
+
+    #[test]
+    fn in_december_january_is_asked_for_by_itself_and_no_range_crosses_the_years_end() {
+        let mut rig = rig(&Settings::default(), Ok(december()));
+        rig.fetch.january(Ok(january()));
+        rig.place_in_malaysia(Origin::Manual, "2026-11-30T00:00:00Z");
+        let report = rig.engine.run(at(DECEMBER));
+        assert_eq!(
+            rig.fetch.asked(),
+            [
+                Range {
+                    start: civil(2026, 12, 1),
+                    end: civil(2026, 12, 31)
+                },
+                Range {
+                    start: civil(2027, 1, 1),
+                    end: civil(2027, 1, 31)
+                },
+            ]
+        );
+        assert!(!report.unavailable);
+        // Fajr on 1 December is 05:52 in SGR01: JAKIM's, not a calculated time.
+        let times = prayer_times(&rig.commands());
+        assert!(
+            times.contains(&("fajr".to_owned(), at("2026-11-30T21:52:00Z"))),
+            "{times:?}"
+        );
+        let store = rig.store();
+        let cache = StoreCache(&store);
+        assert!(cache.day("SGR01", civil(2026, 12, 31)).is_some());
+        assert!(cache.day("SGR01", civil(2027, 1, 31)).is_some());
+        // Both answers were whole, so the next check is the weekly one.
+        assert_eq!(
+            read_stamp(&store, NEXT_FETCH),
+            Some(at(DECEMBER) + SignedDuration::from_hours(24 * 7))
+        );
+    }
+
+    #[test]
+    fn a_january_not_yet_published_keeps_todays_jakim_times_and_is_looked_for_daily() {
+        let mut rig = rig(&Settings::default(), Ok(december()));
+        rig.fetch.january(Err(FetchError::NoRecord));
+        rig.place_in_malaysia(Origin::Manual, "2026-11-30T00:00:00Z");
+        let report = rig.engine.run(at(DECEMBER));
+        assert_eq!(rig.fetch.calls(), 2, "December, then January");
+        assert!(!report.unavailable);
+        let times = prayer_times(&rig.commands());
+        assert!(
+            times.contains(&("fajr".to_owned(), at("2026-11-30T21:52:00Z"))),
+            "{times:?}"
+        );
+        let store = rig.store();
+        assert!(StoreCache(&store).day("SGR01", civil(2027, 1, 1)).is_none());
+        assert_eq!(
+            read_stamp(&store, NEXT_FETCH),
+            Some(at(DECEMBER) + SignedDuration::from_hours(24))
+        );
+        // Not a failure: nothing is asked again two minutes later.
+        rig.engine.run(at(DECEMBER) + SignedDuration::from_mins(2));
+        assert_eq!(rig.fetch.calls(), 2);
+        // A day later both are asked for again.
+        rig.engine
+            .run(at(DECEMBER) + SignedDuration::from_hours(25));
+        assert_eq!(rig.fetch.calls(), 4);
     }
 
     #[test]

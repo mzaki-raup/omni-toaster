@@ -337,6 +337,33 @@ mod tests {
     }
 
     #[test]
+    fn the_years_end_reads_in_both_of_its_states() {
+        // 1 December 2026 (BUG-0023). WLY01 had January 2027: it reads whole.
+        let (zone, january, rejected) = days(include_str!(
+            "../tests/fixtures/esolat-2026-12-01/WLY01-duration-january.json"
+        ));
+        assert_eq!(zone, "WLY01");
+        assert_eq!(january.len(), 31);
+        assert!(rejected.is_empty());
+        assert_eq!(january[0].date, date(2027, 1, 1), "01-Jan-2027");
+        // SGR01 had none: a range asked to 31 January stops at 31 December.
+        let (zone, december, _) = days(include_str!(
+            "../tests/fixtures/esolat-2026-12-01/SGR01-duration-across-year-stops-at-31-december.json"
+        ));
+        assert_eq!(zone, "SGR01");
+        assert_eq!(december.len(), 31);
+        assert_eq!(december[30].date, date(2026, 12, 31));
+        // And WLY01's answer to that same range is not JSON at all.
+        let refused = include_str!(
+            "../tests/fixtures/esolat-2026-12-01/WLY01-duration-across-year-http500-body.txt"
+        );
+        assert!(matches!(
+            parse(refused.as_bytes()),
+            Err(ParseError::NotJson(_))
+        ));
+    }
+
+    #[test]
     fn the_sample_sets_aside_exactly_the_broken_days_and_says_why() {
         let (zone, days, rejected) = days(SAMPLE);
         assert_eq!(zone, "SGR01");
@@ -380,6 +407,9 @@ mod tests {
             include_str!("../tests/fixtures/esolat-2026-11-20/unknown-zone-no-record.json"),
             include_str!(
                 "../tests/fixtures/esolat-2026-11-20/SGR01-duration-next-year-no-record.json"
+            ),
+            include_str!(
+                "../tests/fixtures/esolat-2026-12-01/SGR01-duration-january-no-record.json"
             ),
         ] {
             assert_eq!(parse(body.as_bytes()), Ok(Response::NoRecord));

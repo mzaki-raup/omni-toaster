@@ -611,6 +611,21 @@ year boundary is a known, yearly gap the fallback chain must handle and the UI
 must label, not an outage. The endpoint stays undocumented — nothing here
 promises it will keep this shape.
 
+**Amended 2026-12-01 (BUG-0023).** "A December-to-January range stops at 31
+December" was true only while January was unpublished. Once JAKIM publishes
+the next year for a zone, the same range is answered **HTTP 500** with an HTML
+body: on 1 December 2026 `WLY01`, `JHR01`, `KDH01`, `PNG01`, `SBH07` and
+`SWK08` had January 2027 and refused `2026-12-01`–`2027-01-31`, while `SGR01`
+had none and still stopped at 31 December. The spike ran before any zone had
+2027, so it could not see this, and the app asked for one range to the end of
+next month — which from 1 December failed for every zone that had January. The
+decision now: **no request crosses a year's end.** The fetch asks for today to
+the end of next month or to 31 December, whichever is first, and in December
+asks for January in a second request, which is `NO_RECORD!` until the year is
+published; that, or any failure of it, is looked at again daily and never
+costs this year's days. Captures:
+`crates/ot-prayer/tests/fixtures/esolat-2026-12-01/`.
+
 ---
 
 ## ADR-019 · `ureq` with the Windows TLS stack, for the prayer fetch
