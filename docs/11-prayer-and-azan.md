@@ -52,8 +52,10 @@ The endpoint is
 `https://www.e-solat.gov.my/index.php?r=esolatApi/takwimsolat&zone=<ZONE>&period=<P>`.
 `period` is `today`, `week`, `month` (the calendar month), `year`, or
 `duration` with `datestart` and `dateend` (`yyyy-mm-dd`) **in a POST body**.
-Data exists only for a year JAKIM has published, so a range stops at
-31 December until the next year appears.
+Data exists only for a year JAKIM has published. A range that runs past
+31 December stops there while the next year is unpublished — and is answered
+**HTTP 500** once it is published (seen 2026-12-01, zone by zone: BUG-0023),
+so the client never sends a range that crosses a year's end.
 
 The verified shape:
 
@@ -155,14 +157,17 @@ country)`.
 ## 4. Caching and fetch schedule
 
 - Fetch **today to the end of next month** for the selected zone once a week,
-  and again whenever the zone changes — one POST `period=duration` request. When
-  next month is in a year JAKIM has not published, e-Solat itself stops the
-  range at 31 December (checked 2026-11-26: a range to 5 January answers with
-  the days to 31 December and `OK!`), so the client asks for the whole range
-  and reads the answer's last day instead of predicting which year is
-  published. An answer that stops short of the range is looked at again daily
-  until the new year appears, and the fallback chain covers the gap
-  (ADR-018).
+  and again whenever the zone changes — one POST `period=duration` request,
+  **two in December**: today to 31 December, then January by itself. No range
+  crosses a year's end, because what e-Solat does with one depends on whether
+  the next year is published for that zone: unpublished, it stops the range at
+  31 December (checked 2026-11-26: a range to 5 January answers with the days
+  to 31 December and `OK!`); published, it answers HTTP 500 (2026-12-01: `WLY01`
+  and five other zones, while `SGR01`, not yet published, still stopped at 31
+  December). January's own request answers `NO_RECORD!` until the year appears;
+  that, or its failure, leaves this year's days in the cache and is looked at
+  again daily. An answer that stops short of its range is looked at again daily
+  too, and the fallback chain covers a gap (ADR-018, BUG-0023).
 - Re-fetch if the cache is older than 30 days or has no entry for today.
 - HTTPS only, 10-second timeout, `User-Agent: OmniToaster/<version>`.
 - Retry with backoff: 1, then 5, then 15 minutes. Then wait for the next
@@ -187,7 +192,9 @@ As built (FEAT-0052), in `ot_prayer::fetch`:
   outcome — `next_after_success` (weekly, or daily when the answer stopped short
   of the range) and `next_after_failure(error, failures)` (1, 5 and 15 minutes,
   then weekly; `NO_RECORD!` daily; a cancel or a bad zone code not at all).
-- `range(today)` is today to the last day of next month. A zone code is five
+- `range(today)` is today to the last day of next month, or to 31 December
+  when next month is January; `next_year(today)` is then that January, a
+  second request the service makes after the first succeeds. A zone code is five
   letters and digits, checked before it goes into a URL.
 - **Cancel is bounded, not instant.** Blocking `ureq` cannot interrupt a read in
   progress, so a cancel is honoured before the request is sent and again before
@@ -428,7 +435,8 @@ As built in the scheduler (FEAT-0058, `ot_sched`):
   place, looks the place up again after a day (with consent), fetches when the
   cache has nothing for today — which is also what a zone change looks like — or
   the stored time of the next check has come (weekly, or daily while an answer
-  stopped short at the year's end), resolves today's and tomorrow's times through
+  stopped short or, in December, January could not be had), resolves today's and
+  tomorrow's times through
   the chain **without** a fetch of its own, and gives them to the scheduler. A
   failed fetch is tried again after 1, 5 and 15 minutes, then at the next check;
   nothing runs until something is due. When nothing can be had the scheduler

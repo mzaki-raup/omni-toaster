@@ -69,15 +69,29 @@ pub struct Range {
     pub end: Date,
 }
 
-/// Today to the end of next month. The range is not cut at 31 December here:
-/// e-Solat stops a range at the end of a published year by itself, and
-/// [`Fetched::cut_short`] shows when it did (ADR-018).
+/// Today to the end of next month, as far as that lies in today's year. A
+/// range never crosses 31 December: e-Solat answers HTTP 500 to one that runs
+/// into a year it has published (BUG-0023, ADR-018), so January is asked for
+/// by itself — [`next_year`].
 pub fn range(today: Date) -> Range {
     let end = today
         .first_of_month()
         .checked_add(1.month())
-        .map_or_else(|_| today.last_of_month(), |next| next.last_of_month());
+        .ok()
+        .filter(|next| next.year() == today.year())
+        .map_or_else(|| today.last_of_month(), |next| next.last_of_month());
     Range { start: today, end }
+}
+
+/// January of next year while today is in December: the part of "today to the
+/// end of next month" that [`range`] leaves out. `NO_RECORD!` for it means
+/// JAKIM has not published that year yet.
+pub fn next_year(today: Date) -> Option<Range> {
+    let next = today.first_of_month().checked_add(1.month()).ok()?;
+    (next.year() != today.year()).then(|| Range {
+        start: next,
+        end: next.last_of_month(),
+    })
 }
 
 /// A zone code is five letters and digits, and it goes into a URL, so nothing
@@ -307,12 +321,21 @@ mod tests {
             range(date(2026, 11, 26)),
             span(date(2026, 11, 26), date(2026, 12, 31))
         );
-        // Next month is in the next year: asked for in full, and e-Solat
-        // stops it at 31 December by itself.
-        assert_eq!(
-            range(date(2026, 12, 15)),
-            span(date(2026, 12, 15), date(2027, 1, 31))
-        );
+        // Next month is in the next year: the range stops at 31 December,
+        // because e-Solat answers HTTP 500 to one that runs into a year it
+        // has published (BUG-0023).
+        for day in 1..=31 {
+            let today = date(2026, 12, day);
+            assert_eq!(range(today), span(today, date(2026, 12, 31)), "{today}");
+            assert_eq!(
+                next_year(today),
+                Some(span(date(2027, 1, 1), date(2027, 1, 31))),
+                "{today}"
+            );
+        }
+        for today in [date(2026, 11, 30), date(2027, 1, 1), date(2026, 1, 31)] {
+            assert_eq!(next_year(today), None, "{today}");
+        }
         assert_eq!(
             range(date(2026, 1, 31)),
             span(date(2026, 1, 31), date(2026, 2, 28))
