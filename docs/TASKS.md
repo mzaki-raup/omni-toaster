@@ -127,7 +127,7 @@ Refs: BUG-0003
 ```
 Version : v0.5.1
 Features : FEAT-0098
-Bugs : BUG-0025
+Bugs : BUG-0029
 Change Request : CR-0010
 ```
 
@@ -1793,7 +1793,7 @@ window to open; FEAT-0016 needs both so it has something to re-render.
 
 ---
 
-## v0.0.1 — In-Progress
+## v0.0.1 — Done 2026-11-30
 
 Phase 0, Foundation. The Phase 0 exit criteria from `PROPOSAL.md` §13: the app
 starts in English and in Malay, writes a log, the locale key parity check
@@ -1970,6 +1970,49 @@ of it, then 0004, 0005 and 0006 in any order.
 ---
 
 ## Backlog
+
+### BUG-0025 · The log grows by about a quarter of a megabyte for every spoken announcement, and an imported sound's full path is written to it
+- **State:** Pending · **Spec:** docs/specs/supervisor.md §6 (Logging) · `.claude/rules/security.md` (Logs and crash reports)
+- **Source:** found on 2026-12-01 while working BUG-0024 (the sound that went silent), in the owner's installed copy's log
+- [ ] Test first: what the player logs for a `Clip::Speech` is short and holds none of its bytes, and what it logs for a `Clip::File` is not an absolute path — today `tracing::info!(?clip, "playing a clip")` prints the derived `Debug`: every byte of the speech as a number, and the file's whole path
+- [ ] Fix in `ot_media::player`: a hand-written `Debug` (or a small display used only for logging) for `Clip` — `Speech(<n> bytes)`, and for `File` the file's name, which is the content hash the asset store gave it — at both `tracing` call sites (`playing a clip`, `a clip could not be played`)
+- [ ] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test
+- [ ] App: `--data-dir ./tmp-data` — let one announcement be spoken (or its voice fallback) and play an imported sound from Settings ▸ Libraries ▸ Audio: each `playing a clip` line in the day's log is under 200 characters and names no drive
+- [ ] Docs: spec · README + README.ms · CHANGELOG · CHECKLIST · GOTCHAS
+- **Notes:** Measured on the owner's copy, sound lines only: the two longest `playing a clip clip=Speech([…])` lines on 30 November were 255,138 and 259,713 characters; the day's log was 3.6 MB, and 5.9 MB the day before, against 5 KB to 40 KB on the days before the 29th. Fourteen days of that is kept, and a crash report copies the last 200 log lines, so one report could carry megabytes of it. The path half is the rule in `docs/specs/supervisor.md` §6: "a file path from a user's import … is logged as a relative path, not an absolute one". Related: BUG-0028, the same rule broken by the supervisor's start line.
+
+### BUG-0026 · Nothing tells the user that there is no sound output
+- **State:** Pending · **Spec:** docs/08-decisions.md ADR-022 ("logged, reported by `has_no_device`, and silent") · docs/specs/announcements.md §5 ("No fallback is silent") · `.claude/rules/ui.md` (States)
+- **Source:** found on 2026-12-01 while working BUG-0024 (the sound that went silent)
+- [ ] Spec first, since ADR-022 says "reported" and not where: say in `docs/specs/announcements.md` and `docs/11-prayer-and-azan.md` §9 where the user reads it — proposed: the status line of the pane whose button was pressed (Play Sound in Prayer, Reminders and Libraries; Preview Toast), and the Announcements status in place of "spoken"; nothing for a sound that fires by itself, beyond the log
+- [ ] Test first: with a player whose output cannot be opened (the test seam BUG-0024 added), an announcement's status is the no-output sentence, not `announce-status-spoken`; and Play Sound leaves the note in its pane
+- [ ] Fix: `Player::has_no_device()` is read where the user started the sound — it has no caller today — after the audio thread has answered, not in the same frame as `play()`; one Fluent key (sentence case) in both locale files, used by each of those places
+- [ ] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test
+- [ ] App: `--data-dir ./tmp-data` at a moment this PC has no sound output (it had none at 16:31 on 2026-12-01, and all three back by 16:45; if none can be had, say so here and leave the box open): Play Sound in Settings ▸ Prayer and a spoken announcement each say there is no output, in English and Malay, Dark and Light; with an output present neither says it
+- [ ] Docs: spec · README + README.ms · CHANGELOG · CHECKLIST · GOTCHAS
+- **Notes:** Today the only trace is the log's `no audio output could be opened`, and the Announcements pane says "Spoken with <voice>" whatever happened. Assumed: a status line, not a toast — a toast about a sound that could not be played, on a machine being used for something else, is noise. Depends on nothing; easier after BUG-0027, which touches the same flag's timing.
+
+### BUG-0027 · An announcement can replace an Azan that started a moment before it
+- **State:** Pending · **Spec:** docs/specs/announcements.md §7 ("When Azan and an announcement collide, the announcement is dropped") · **Phase:** 7
+- **Source:** found on 2026-12-01 while working BUG-0024 (the sound that went silent), by the review of its fix; not reproduced
+- [ ] Test first: `play(Azan)` and, at once, the question the announcement asks — `is_playing()` — must answer yes. Today it answers no until the audio thread has taken the command off its channel, opened the output and published the flag; `drain_fires` and `drain_announcement_notes` run one after the other in the same frame (`settings_window.rs`), so a prayer and an announcement due together always meet this
+- [ ] Fix in `ot_media::Player`, not in the caller: `play()` marks the player busy as it sends the command, and the thread clears it when the clip ends, fails to open, or is stopped — so `is_playing()` is true from the moment something was asked to play
+- [ ] Check the other reader: the `NoVoice` branch plays its chime only when nothing is playing, and has the same gap
+- [ ] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test
+- [ ] App: `--data-dir ./tmp-data` — a prayer time planted on the minute an announcement is due (a cache row, as for FEAT-0097's check), announcements every minute or hour as the pane allows: the Azan plays to its end, the log says the announcement was dropped because something is playing, and the Announcements status says so. In English and Malay
+- [ ] Docs: spec · README + README.ms · CHANGELOG · CHECKLIST · GOTCHAS
+- **Notes:** The same-frame case existed before BUG-0024; that fix made the gap a little longer, because every `Play` now opens an output before the flag is published. Whether it has ever been heard to happen is not known: JAKIM's times rarely fall on the hour, but a reminder's sound and an announcement can. Out of scope: mixing the two, or queueing the announcement — the spec says it is dropped.
+
+### BUG-0028 · A crash report carries the program's full path, which is outside the data folder
+- **State:** Pending · **Spec:** docs/specs/supervisor.md §5 (Crash capture) · §6 (Logging) · `.claude/rules/security.md` (Logs and crash reports) · **Phase:** 8
+- **Source:** seen on 2026-12-01 in a crash report written during BUG-0022's check
+- [ ] Test first: a crash report built from log lines that include the supervisor's start line holds no absolute path that is not under the data folder — today the line `the supervisor started exe=<drive>:\…\OmniToaster.exe` goes into it whole
+- [ ] Fix where it is written, not where it is read: `supervisor.rs` logs the exe's file name (or the path relative to the data folder's parent) instead of `exe.display()`; and decide whether the report's redaction of the data root (`ot_core::logging`) should also cover the folder the exe is in, which is the data folder's parent and is not covered now
+- [ ] Look for the same thing elsewhere: every `tracing` call in `crates/omnitoaster` and `ot-platform` that formats a path with `display()` — list them in Notes and fix those that leave the data folder
+- [ ] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test
+- [ ] App: `--data-dir ./tmp-data --panic-once` through the supervisor — open the report under `logs/crash/` and read every line of it for a drive letter; then the day's log for the same
+- [ ] Docs: spec · README + README.ms · CHANGELOG · CHECKLIST · GOTCHAS
+- **Notes:** `.claude/rules/security.md`: a crash report holds "no file paths outside the data folder"; `docs/specs/supervisor.md` §5 says the same. The report's last 200 log lines are where it gets in. The path names the folder the owner keeps the app in, which on many machines includes the Windows user name. Assumed: the daily log is in scope too, since the report is built from it. Out of scope: the minidump.
 
 ### BUG-0024 · Every sound goes silent while a video streams, and sometimes stays silent until a restart
 - **State:** In-Progress · **Spec:** docs/08-decisions.md (ADR-022) · docs/11-prayer-and-azan.md §9 · docs/specs/announcements.md §7
@@ -2155,23 +2198,25 @@ fatal: unable to access '***/': The requested URL returned error: 403
 
   **Occurrence 6, 2026-11-30 ~01:20 local.** `d6fd2cd` on `feat/supervisor`, then `d7f9fd5` after one fresh push, and a `workflow_dispatch` on the branch accepted with a 204: none of the three created a run, and the run list stayed at 149. The runner log showed it mid-job for `owner/hyper-stack` (run 1643) at 01:20, the forge answered, and the branch was on the remote. This is the occurrence the decided path exists for: docs/09-ci-cd-and-releases.md now says to merge on the local gate after fifteen minutes and one fresh push, and to let the release run on `main` be the check. The supervisor release went that way and its release run was green.
 
+  **Occurrence 7, 2026-12-01 17:03 local.** `450a2fc` on `docs/ledger-open-items` reached the remote (`git ls-remote` shows it) and no run was created: the run list stayed at run 187 for fifteen minutes. After the one fresh push the procedure asks for — `1fc7066` at 17:19 — still none ten minutes later; then a `check` run for `1fc7066` was created at 17:33, fourteen minutes after that push and thirty after the first, and passed. `450a2fc` never got a run of its own. So this time the stall cleared by itself inside the half hour, as it has before, and the delay is the forge's, not the runner's queue: nothing else was running. The forge answered on `/api/v1/version` (`9.0.3+gitea-1.22.0`) and the `gitea-runner` service was Running; the runner's log was not read this time. The twelve branch pushes before it, from 30 November 03:32Z to 1 December 08:46Z, had each created a `check` run within seconds, three of them earlier the same day. **The owner had asked that same hour whether this still happens, to close the item if not:** it does, so it stays Blocked. The branch was merged on the owner's say-so ("merge without CI", given before the late run was seen); its last two commits, which only record this occurrence, had no run of their own.
+
   **Why this matters beyond the annoyance:** the project's mandated flow is branch → push → CI green → merge, and it cannot be followed while runs are not created. Work either waits indefinitely or merges unverified. That decision is the owner's, which is why this is `Blocked` rather than carried further here.
   The diagnostic order itself is worth keeping and is in `docs/GOTCHAS.md`: confirm the commit is on the remote, read the runner log, then check the forge — before touching a workflow that is probably innocent.
 
 ### FEAT-0008 · In-app updater
-- **State:** Pending · **Spec:** docs/specs/updater.md · **Phase:** 9
-- [ ] Fetch `manifest.json` over HTTPS on a schedule and on demand from Settings → About
-- [ ] Verify the detached rsign signature against a public key embedded in the exe **before** reading the manifest's contents as trustworthy
-- [ ] Compare the manifest version with `CARGO_PKG_VERSION` by semver, not by string
-- [ ] Download the bare `OmniToaster.exe` (not the zip — the zip is the manual path, see `docs/specs/updater.md` §3), check its SHA-256 against the manifest, and stage it beside the running exe as `OmniToaster.exe.new`
-- [ ] Replace the running exe on restart, leaving `OmniToasterData/` untouched
-- [ ] Never update silently: the user is told what version, what size and what changed, and chooses
-- [ ] A failed signature or digest is reported and abandoned — never retried against an unsigned asset, never fallen back to an unverified download
-- [ ] Test: a manifest with a bad signature is refused; a good manifest with a mismatched digest is refused; an equal or older version offers no update; a newer one does; the staged-replace path is exercised against a fixture
-- [ ] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test
-- [ ] App: `--data-dir ./tmp-data` — install the previous release on a clean machine, let it find the current one, accept, and confirm the new version starts with its data intact; then point it at a tampered manifest and confirm it refuses
-- [ ] Docs: spec · README · CHANGELOG · CHECKLIST · GOTCHAS
-- **Notes:** The owner has made this a requirement, not an option: it is a Phase 9 deliverable with its own exit criterion in `PROPOSAL.md` §13, and the asset contract it depends on is in §12. It stays in the Backlog until Phase 9 opens as a task version.
+- **State:** Completed · **Spec:** docs/specs/updater.md · **Phase:** 9
+- [x] Fetch `manifest.json` over HTTPS on a schedule and on demand from Settings → About — FEAT-0077 (the check) and FEAT-0080: Check Now and an optional once-a-day check, in **Settings ▸ Updates** rather than About
+- [x] Verify the detached rsign signature against a public key embedded in the exe **before** reading the manifest's contents as trustworthy — FEAT-0078: `verify::verify_manifest`, the key embedded with `include_str!`; a real release's manifest verified against it
+- [x] Compare the manifest version with `CARGO_PKG_VERSION` by semver, not by string — FEAT-0077 and FEAT-0078: semver; a manifest not newer than the running version is refused
+- [x] Download the bare `OmniToaster.exe` (not the zip — the zip is the manual path, see `docs/specs/updater.md` §3), check its SHA-256 against the manifest, and stage it beside the running exe as `OmniToaster.exe.new` — FEAT-0078: `Downloader::download` and `stage`; made live against both forges on 2026-11-27
+- [x] Replace the running exe on restart, leaving `OmniToasterData/` untouched — FEAT-0079: the update helper (`--apply-update`) with rollback. The owner's installed copy has since updated itself in place many times: its log has `removed the program the last update replaced` thirteen times on 29 and 30 November alone
+- [ ] Never update silently: the user is told what version, what size and what changed, and chooses — built except for the size (FEAT-0080): the pane says "Version X is available.", links the release notes, and installs only on **Download and Install**; an automatic check only looks. **The size is not shown**, and `docs/specs/updater.md` ("told what version is being installed, and asked") does not ask for it
+- [x] A failed signature or digest is reported and abandoned — never retried against an unsigned asset, never fallen back to an unverified download — FEAT-0078: each has its own sentence in the pane (FEAT-0080), and the signature check and the digest check were each broken on purpose and caught
+- [x] Test: a manifest with a bad signature is refused; a good manifest with a mismatched digest is refused; an equal or older version offers no update; a newer one does; the staged-replace path is exercised against a fixture — FEAT-0077 (20 tests), FEAT-0078 (46 in all) and FEAT-0079 (12 unit and 4 with real copies of the exe)
+- [x] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test — ran green under each of FEAT-0077 to FEAT-0081
+- [ ] App: `--data-dir ./tmp-data` — install the previous release on a clean machine, let it find the current one, accept, and confirm the new version starts with its data intact; then point it at a tampered manifest and confirm it refuses — **not made as written.** What was: the owner's installed copy finds, downloads, swaps and restarts on each new release with its data intact (its log, above); a tampered manifest is refused in the tests against a local server (FEAT-0078), never through the running app; no clean machine was used
+- [x] Docs: spec · README · CHANGELOG · CHECKLIST · GOTCHAS — `docs/specs/updater.md`, ADR-024, `docs/09`, both READMEs with the pane's screenshots, CHANGELOG, and the CHECKLIST's In-app updater row, under those items
+- **Notes:** The owner has made this a requirement, not an option: it is a Phase 9 deliverable with its own exit criterion in `PROPOSAL.md` §13, and the asset contract it depends on is in §12. It stays in the Backlog until Phase 9 opens as a task version. **2026-12-01: superseded, and still marked Pending.** The work was split into FEAT-0077 to FEAT-0081 under `v0.7.0` (Done 2026-11-30), which says so in its heading, and the CHECKLIST has had "In-app updater" Completed since; this block was never brought in step. The boxes above are ticked where the superseding items record the check, each with its item. Two stay open: the size the user was to be told, which the later design and the spec dropped, and the App check as it was written here. **Closed by the owner, 2026-12-01, as superseded, with those two boxes left open** — the size is not shown and was not asked for by the spec; the App check was never made as written here, and what was made instead is beside its box.
 
 ---
 
