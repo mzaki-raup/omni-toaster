@@ -127,7 +127,7 @@ Refs: BUG-0003
 ```
 Version : v0.5.1
 Features : FEAT-0098
-Bugs : BUG-0025
+Bugs : BUG-0029
 Change Request : CR-0010
 ```
 
@@ -1970,6 +1970,49 @@ of it, then 0004, 0005 and 0006 in any order.
 ---
 
 ## Backlog
+
+### BUG-0025 · The log grows by about a quarter of a megabyte for every spoken announcement, and an imported sound's full path is written to it
+- **State:** Pending · **Spec:** docs/specs/supervisor.md §6 (Logging) · `.claude/rules/security.md` (Logs and crash reports)
+- **Source:** found on 2026-12-01 while working BUG-0024 (the sound that went silent), in the owner's installed copy's log
+- [ ] Test first: what the player logs for a `Clip::Speech` is short and holds none of its bytes, and what it logs for a `Clip::File` is not an absolute path — today `tracing::info!(?clip, "playing a clip")` prints the derived `Debug`: every byte of the speech as a number, and the file's whole path
+- [ ] Fix in `ot_media::player`: a hand-written `Debug` (or a small display used only for logging) for `Clip` — `Speech(<n> bytes)`, and for `File` the file's name, which is the content hash the asset store gave it — at both `tracing` call sites (`playing a clip`, `a clip could not be played`)
+- [ ] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test
+- [ ] App: `--data-dir ./tmp-data` — let one announcement be spoken (or its voice fallback) and play an imported sound from Settings ▸ Libraries ▸ Audio: each `playing a clip` line in the day's log is under 200 characters and names no drive
+- [ ] Docs: spec · README + README.ms · CHANGELOG · CHECKLIST · GOTCHAS
+- **Notes:** Measured on the owner's copy, sound lines only: the two longest `playing a clip clip=Speech([…])` lines on 30 November were 255,138 and 259,713 characters; the day's log was 3.6 MB, and 5.9 MB the day before, against 5 KB to 40 KB on the days before the 29th. Fourteen days of that is kept, and a crash report copies the last 200 log lines, so one report could carry megabytes of it. The path half is the rule in `docs/specs/supervisor.md` §6: "a file path from a user's import … is logged as a relative path, not an absolute one". Related: BUG-0028, the same rule broken by the supervisor's start line.
+
+### BUG-0026 · Nothing tells the user that there is no sound output
+- **State:** Pending · **Spec:** docs/08-decisions.md ADR-022 ("logged, reported by `has_no_device`, and silent") · docs/specs/announcements.md §5 ("No fallback is silent") · `.claude/rules/ui.md` (States)
+- **Source:** found on 2026-12-01 while working BUG-0024 (the sound that went silent)
+- [ ] Spec first, since ADR-022 says "reported" and not where: say in `docs/specs/announcements.md` and `docs/11-prayer-and-azan.md` §9 where the user reads it — proposed: the status line of the pane whose button was pressed (Play Sound in Prayer, Reminders and Libraries; Preview Toast), and the Announcements status in place of "spoken"; nothing for a sound that fires by itself, beyond the log
+- [ ] Test first: with a player whose output cannot be opened (the test seam BUG-0024 added), an announcement's status is the no-output sentence, not `announce-status-spoken`; and Play Sound leaves the note in its pane
+- [ ] Fix: `Player::has_no_device()` is read where the user started the sound — it has no caller today — after the audio thread has answered, not in the same frame as `play()`; one Fluent key (sentence case) in both locale files, used by each of those places
+- [ ] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test
+- [ ] App: `--data-dir ./tmp-data` at a moment this PC has no sound output (it had none at 16:31 on 2026-12-01, and all three back by 16:45; if none can be had, say so here and leave the box open): Play Sound in Settings ▸ Prayer and a spoken announcement each say there is no output, in English and Malay, Dark and Light; with an output present neither says it
+- [ ] Docs: spec · README + README.ms · CHANGELOG · CHECKLIST · GOTCHAS
+- **Notes:** Today the only trace is the log's `no audio output could be opened`, and the Announcements pane says "Spoken with <voice>" whatever happened. Assumed: a status line, not a toast — a toast about a sound that could not be played, on a machine being used for something else, is noise. Depends on nothing; easier after BUG-0027, which touches the same flag's timing.
+
+### BUG-0027 · An announcement can replace an Azan that started a moment before it
+- **State:** Pending · **Spec:** docs/specs/announcements.md §7 ("When Azan and an announcement collide, the announcement is dropped") · **Phase:** 7
+- **Source:** found on 2026-12-01 while working BUG-0024 (the sound that went silent), by the review of its fix; not reproduced
+- [ ] Test first: `play(Azan)` and, at once, the question the announcement asks — `is_playing()` — must answer yes. Today it answers no until the audio thread has taken the command off its channel, opened the output and published the flag; `drain_fires` and `drain_announcement_notes` run one after the other in the same frame (`settings_window.rs`), so a prayer and an announcement due together always meet this
+- [ ] Fix in `ot_media::Player`, not in the caller: `play()` marks the player busy as it sends the command, and the thread clears it when the clip ends, fails to open, or is stopped — so `is_playing()` is true from the moment something was asked to play
+- [ ] Check the other reader: the `NoVoice` branch plays its chime only when nothing is playing, and has the same gap
+- [ ] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test
+- [ ] App: `--data-dir ./tmp-data` — a prayer time planted on the minute an announcement is due (a cache row, as for FEAT-0097's check), announcements every minute or hour as the pane allows: the Azan plays to its end, the log says the announcement was dropped because something is playing, and the Announcements status says so. In English and Malay
+- [ ] Docs: spec · README + README.ms · CHANGELOG · CHECKLIST · GOTCHAS
+- **Notes:** The same-frame case existed before BUG-0024; that fix made the gap a little longer, because every `Play` now opens an output before the flag is published. Whether it has ever been heard to happen is not known: JAKIM's times rarely fall on the hour, but a reminder's sound and an announcement can. Out of scope: mixing the two, or queueing the announcement — the spec says it is dropped.
+
+### BUG-0028 · A crash report carries the program's full path, which is outside the data folder
+- **State:** Pending · **Spec:** docs/specs/supervisor.md §5 (Crash capture) · §6 (Logging) · `.claude/rules/security.md` (Logs and crash reports) · **Phase:** 8
+- **Source:** seen on 2026-12-01 in a crash report written during BUG-0022's check
+- [ ] Test first: a crash report built from log lines that include the supervisor's start line holds no absolute path that is not under the data folder — today the line `the supervisor started exe=<drive>:\…\OmniToaster.exe` goes into it whole
+- [ ] Fix where it is written, not where it is read: `supervisor.rs` logs the exe's file name (or the path relative to the data folder's parent) instead of `exe.display()`; and decide whether the report's redaction of the data root (`ot_core::logging`) should also cover the folder the exe is in, which is the data folder's parent and is not covered now
+- [ ] Look for the same thing elsewhere: every `tracing` call in `crates/omnitoaster` and `ot-platform` that formats a path with `display()` — list them in Notes and fix those that leave the data folder
+- [ ] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test
+- [ ] App: `--data-dir ./tmp-data --panic-once` through the supervisor — open the report under `logs/crash/` and read every line of it for a drive letter; then the day's log for the same
+- [ ] Docs: spec · README + README.ms · CHANGELOG · CHECKLIST · GOTCHAS
+- **Notes:** `.claude/rules/security.md`: a crash report holds "no file paths outside the data folder"; `docs/specs/supervisor.md` §5 says the same. The report's last 200 log lines are where it gets in. The path names the folder the owner keeps the app in, which on many machines includes the Windows user name. Assumed: the daily log is in scope too, since the report is built from it. Out of scope: the minidump.
 
 ### BUG-0024 · Every sound goes silent while a video streams, and sometimes stays silent until a restart
 - **State:** In-Progress · **Spec:** docs/08-decisions.md (ADR-022) · docs/11-prayer-and-azan.md §9 · docs/specs/announcements.md §7
