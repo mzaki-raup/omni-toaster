@@ -469,7 +469,9 @@ As built in the scheduler (FEAT-0058, `ot_sched`):
   One thread owns the sound output and opens it anew for each clip, so a clip
   goes to the output that is the default at that moment and one Windows has
   taken away is not played into for ever (BUG-0024, ADR-022); a new clip
-  replaces the old. Quiet hours and the announcements' own audio come later.
+  replaces the old. When no output can be opened, a sound started with a button
+  (Play Sound, Preview Toast) says so in the Settings window's status line; a
+  prayer's own sound, firing by itself, is in the log only (BUG-0026). Quiet hours and the announcements' own audio come later.
 - **Template pickers** (FEAT-0088). Each prayer's template has three dropdowns on one
   shared shape (`ot_ui::library_picker`): **Icon** (the header's small picture; Icons and
   Images are listed, the app's own icon is the empty choice), **Picture** (Images; the

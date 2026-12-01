@@ -455,6 +455,14 @@ pub struct SettingsWindow {
     announcement_custom: String,
     /// What the announcements last did, for the pane's status line.
     announcement_status: Option<String>,
+    /// An announcement was given to the player and its answer is not in yet:
+    /// if it found no sound output, the line above must not say "spoken".
+    announcement_asked: bool,
+    /// The user pressed a button that plays a sound (Play Sound, Preview
+    /// Toast) and the player's answer is not in yet.
+    sound_asked: bool,
+    /// How many clips the player had counted as unheard when last looked at.
+    unheard_seen: u32,
     /// Where today's prayer times came from, for the label on a prayer's toast.
     prayer_source: Option<ot_prayer::chain::Source>,
     /// The place the prayer times are for, as a prayer's toast names it
@@ -620,6 +628,9 @@ impl SettingsWindow {
             announcement_voice_error: None,
             announcement_custom: String::new(),
             announcement_status: None,
+            announcement_asked: false,
+            sound_asked: false,
+            unheard_seen: 0,
             prayer_source: None,
             prayer_place: None,
             audio: ot_media::Player::start(),
@@ -1498,6 +1509,7 @@ impl SettingsWindow {
             )
         {
             self.audio.play(clip);
+            self.sound_asked = true;
         }
         if outcome.stop_sound {
             self.audio.stop();
@@ -1521,6 +1533,7 @@ impl SettingsWindow {
                 self.root.path(),
             ) {
                 self.audio.play(clip);
+                self.sound_asked = true;
                 if self.settings.prayer.toast_duration().is_some() {
                     // It dismisses itself; the Azan plays on (FEAT-0090).
                     self.sounding_untethered.insert(id);
@@ -1591,6 +1604,7 @@ impl SettingsWindow {
             )
         {
             self.audio.play(clip);
+            self.sound_asked = true;
         }
         if outcome.stop_sound {
             self.audio.stop();
@@ -1615,6 +1629,7 @@ impl SettingsWindow {
                 self.root.path(),
             ) {
                 self.audio.play(clip);
+                self.sound_asked = true;
                 self.sounding.insert(id);
             }
         }
@@ -2588,6 +2603,7 @@ impl SettingsWindow {
             self.audio.stop();
             self.audio
                 .play(ot_media::Clip::File(self.root.path().join(path)));
+            self.sound_asked = true;
         }
         if stop {
             self.audio.stop();
@@ -2973,6 +2989,7 @@ impl SettingsWindow {
                         continue;
                     }
                     self.audio.play(ot_media::Clip::Speech(bytes));
+                    self.announcement_asked = true;
                     self.announcement_status = Some(if wrong_language {
                         ot_i18n::text_with(
                             "announce-status-wrong-language",
@@ -3212,6 +3229,34 @@ impl SettingsWindow {
                 key: error.name_key(),
                 name: relative,
             };
+        }
+    }
+
+    /// Say so when a sound someone asked for found no output to play on
+    /// (BUG-0026). The player answers on its own thread, so this is asked
+    /// every frame: a button's sound is told in the status line, whichever
+    /// pane the button is in, and an announcement's own line stops saying
+    /// "spoken". A sound that fired by itself is in the log alone.
+    fn note_unheard_sound(&mut self) {
+        let Some(tell) = unheard_notice(
+            self.audio.is_starting(),
+            self.audio.unheard() != self.unheard_seen,
+            self.sound_asked,
+            self.announcement_asked,
+        ) else {
+            return;
+        };
+        self.unheard_seen = self.audio.unheard();
+        self.sound_asked = false;
+        self.announcement_asked = false;
+        if tell.status {
+            self.status = Status::Failed {
+                key: "error-no-sound-output",
+                reason: String::new(),
+            };
+        }
+        if tell.announcement {
+            self.announcement_status = Some(ot_i18n::text("error-no-sound-output"));
         }
     }
 
@@ -3650,6 +3695,7 @@ impl eframe::App for SettingsWindow {
         self.drain_prayer_notes();
         self.drain_weather_notes();
         self.drain_announcement_notes();
+        self.note_unheard_sound();
         self.drain_update_notes();
         self.drain_book();
         self.handle_tray(ctx);
@@ -4127,6 +4173,32 @@ pub enum WindowError {
     Eframe(String),
 }
 
+/// Where to say that a sound was not heard.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+struct UnheardNotice {
+    /// The window's status line: a button's sound.
+    status: bool,
+    /// The Announcements pane's own line.
+    announcement: bool,
+}
+
+/// What a look at the player means for the window. `None` while a clip is
+/// still being started: the answer is not in, and whoever asked is still
+/// waiting. Otherwise the answer is in for everything asked so far, and a clip
+/// that found no output is told where someone asked for a sound — and nowhere
+/// when it fired by itself.
+fn unheard_notice(
+    starting: bool,
+    unheard: bool,
+    sound_asked: bool,
+    announcement_asked: bool,
+) -> Option<UnheardNotice> {
+    (!starting).then_some(UnheardNotice {
+        status: unheard && sound_asked,
+        announcement: unheard && announcement_asked,
+    })
+}
+
 /// Whether the title bar has to be told the appearance: when Windows has not
 /// accepted one yet, or accepted the other one.
 fn title_bar_needs(accepted: Option<bool>, dark: bool) -> bool {
@@ -4182,6 +4254,31 @@ fn picture_label(library: &crate::library::Library, path: &str) -> Option<String
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_sound_with_no_output_is_told_where_it_was_asked_for_and_not_before_the_answer() {
+        let tell = |status, announcement| {
+            Some(UnheardNotice {
+                status,
+                announcement,
+            })
+        };
+        // The player answers on its own thread: nothing is concluded, and
+        // nobody stops waiting, while a clip is still being started (BUG-0026).
+        assert_eq!(unheard_notice(true, true, true, true), None);
+        assert_eq!(unheard_notice(true, false, true, false), None);
+        // A button's sound that found no output: the status line.
+        assert_eq!(unheard_notice(false, true, true, false), tell(true, false));
+        // An announcement that did: its own line, not the status line.
+        assert_eq!(unheard_notice(false, true, false, true), tell(false, true));
+        // A prayer's or a reminder's sound fired by itself: the log alone.
+        assert_eq!(
+            unheard_notice(false, true, false, false),
+            tell(false, false)
+        );
+        // Heard: nothing to say, whoever asked.
+        assert_eq!(unheard_notice(false, false, true, true), tell(false, false));
+    }
 
     #[test]
     fn the_settings_window_carries_the_apps_own_icon_not_eframes_default() {

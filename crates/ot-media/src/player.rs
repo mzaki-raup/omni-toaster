@@ -82,6 +82,8 @@ struct Shared {
     asked: AtomicU32,
     /// The output device could not be opened: nothing will be heard.
     no_device: AtomicBool,
+    /// How many clips found no output to play on, since the start (BUG-0026).
+    unheard: AtomicU32,
 }
 
 /// The audio thread's handle.
@@ -132,7 +134,8 @@ impl Player {
         self.is_starting() || self.shared.playing.load(Ordering::Relaxed)
     }
 
-    /// Whether a clip has been asked for that the thread has not answered yet.
+    /// Whether a clip has been asked for that the thread has not answered yet:
+    /// what [`Player::unheard`] will say of it is not known until this is false.
     pub fn is_starting(&self) -> bool {
         self.shared.asked.load(Ordering::SeqCst) > 0
     }
@@ -140,6 +143,12 @@ impl Player {
     /// Whether the output device could not be opened.
     pub fn has_no_device(&self) -> bool {
         self.shared.no_device.load(Ordering::Relaxed)
+    }
+
+    /// How many clips, since the start, found no sound output to play on. A
+    /// caller that remembers the last number it saw learns of each one.
+    pub fn unheard(&self) -> u32 {
+        self.shared.unheard.load(Ordering::Relaxed)
     }
 }
 
@@ -268,6 +277,7 @@ fn run(incoming: &Receiver<Command>, shared: &Shared, mut open_output: Open) {
                     }
                     Err(error) => {
                         shared.no_device.store(true, Ordering::Relaxed);
+                        shared.unheard.fetch_add(1, Ordering::Relaxed);
                         tracing::warn!(%error, "no audio output could be opened");
                     }
                 }
@@ -441,10 +451,15 @@ mod tests {
         player.play(Clip::Azan);
         assert!(player.is_playing(), "asked for, and not yet answered");
         assert!(player.is_starting());
-        // Answered: nothing could be opened, so nothing is playing.
+        assert_eq!(player.unheard(), 0, "not known yet");
+        // Answered: nothing could be opened, so nothing is playing, and the
+        // clip is counted as one nobody heard (BUG-0026).
         assert!(wait_for(|| !player.is_playing()));
         assert!(!player.is_starting());
         assert!(player.has_no_device());
+        assert_eq!(player.unheard(), 1);
+        player.play(Clip::Chime);
+        assert!(wait_for(|| player.unheard() == 2), "each one is counted");
     }
 
     #[test]

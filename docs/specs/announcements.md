@@ -71,6 +71,11 @@ In order:
 line. A Malay voice being absent is common, so step 2 and step 3 are normal
 paths, not error paths.
 
+**Nor is a sound nobody heard.** When Windows has no usable sound output the
+spoken announcement's line says so (`error-no-sound-output`) in place of
+"Spoken by …"; the chime that stands in for a missing voice keeps its own line,
+the hint to install one (BUG-0026).
+
 ## 6. Quiet hours
 
 A start and an end time — 22:00 to 06:00, say — crossing midnight correctly.
