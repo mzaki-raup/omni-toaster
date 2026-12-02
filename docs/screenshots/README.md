@@ -17,10 +17,13 @@ custom length, Dark, from a debug build on a scratch `--data-dir` when
 FEAT-0043 landed, retaken for FEAT-0045, and retaken again for FEAT-0046 with
 a weekly reminder (one offset, Monday and Thursday) open in the editor, in
 Dark, from a scratch folder a debug build had made through the editor, and
-retaken for FEAT-0047, its row now saying how it repeats. Everything else below is still a
-placeholder name reserved for the phase that first produces that screen; the
-README says plainly that those images do not exist yet rather than linking to
-nothing.
+retaken for FEAT-0047, its row now saying how it repeats. Six names in the table below are
+still reserved and not captured, though the phases that produce their screens
+have all landed: `tray-menu.png`, `azan-toast.png`, `flow-first-run.gif`,
+`flow-create-reminder.gif`, `flow-language-switch.gif` and `flow-update.gif`.
+The README names two of them — the tray menu and the reminder flow, which it
+calls `flow-reminder.gif` — and says plainly that they do not exist yet rather
+than linking to nothing.
 
 They were captured with `PrintWindow` on the app's own window handle rather
 than a desktop grab, which is what gives a crop with no desktop behind it, and

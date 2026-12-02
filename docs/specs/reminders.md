@@ -296,8 +296,10 @@ cargo run -p omnitoaster -- --data-dir ./tmp-data
 
 ## What is implemented (2026-11-19)
 
-Phase 4 is under way on `feat/phase-4-scheduler`; its items are CR-0007 and
-FEAT-0039 to FEAT-0048 in `docs/TASKS.md` under `v0.4.0`.
+Phase 4 is built and merged; its items are CR-0007 and FEAT-0039 to FEAT-0048
+in `docs/TASKS.md` under `v0.4.0`, all `Completed`. The list below is the
+record as each landed; later items (cards, the two columns, a reminder's own
+icon, picture, accent and sound) are noted in the sections they changed.
 
 - **The store (FEAT-0039).** Migration `003_locale_keys.sql` adds the
   `category` key columns (`prayer_key`, `weather_key`, `type_key`, one

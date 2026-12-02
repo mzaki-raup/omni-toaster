@@ -52,6 +52,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 - Compare the supervisor test's data folder after canonicalizing (8ff05a83)
 
+## 0.33.0 — 2026-11-29
+
+Withdrawn: this release's tag and assets were deleted on both forges after the
+release race recorded as BUG-0021, and v0.33.1 is the first published release
+that carries these changes. The section was written by hand on 2026-12-02,
+because the withdrawn release's notes never reached this file.
+
+### Added
+
+- Watchdog the worker, restart it, and keep its crash reports (d6fd2cd8)
+
+### Fixed
+
+- Compare the supervisor test's data folder case-insensitively (e740e168)
+
 ## 0.32.1 — 2026-11-29
 
 ### Fixed

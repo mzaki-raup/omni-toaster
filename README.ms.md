@@ -4,6 +4,14 @@
 
 # OmniToaster
 
+<p>
+  <a href="https://github.com/mzaki-raup/omni-toaster/releases"><img src="https://img.shields.io/github/downloads/mzaki-raup/omni-toaster/total?style=for-the-badge&color=5F4B87&labelColor=14161A" alt="Muat turun"></a>
+  <a href="https://github.com/mzaki-raup/omni-toaster/releases/latest"><img src="https://img.shields.io/github/v/release/mzaki-raup/omni-toaster?style=for-the-badge&color=5F4B87&labelColor=14161A" alt="Keluaran"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/mzaki-raup/omni-toaster?style=for-the-badge&color=5F4B87&labelColor=14161A" alt="Lesen"></a>
+  <a href="https://github.com/mzaki-raup/omni-toaster/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mzaki-raup/omni-toaster/ci.yml?branch=main&label=build&style=for-the-badge&color=5F4B87&labelColor=14161A" alt="Binaan"></a>
+  <a href="https://github.com/mzaki-raup/omni-toaster/stargazers"><img src="https://img.shields.io/github/stars/mzaki-raup/omni-toaster?style=for-the-badge&color=5F4B87&labelColor=14161A" alt="Bintang"></a>
+</p>
+
 </div>
 
 [English](README.md) · **Bahasa Melayu** · [Panduan pengguna](docs/user-guide.ms.md)
@@ -14,7 +22,8 @@ waktu solat (azan), perubahan cuaca dan pengumuman masa. Ia berjalan di dulang
 sistem, bermula bersama Windows, pulih sendiri selepas ranap, dan menyimpan
 setiap bait datanya dalam folder `OmniToasterData/` di sebelah fail bolehlakunya.
 
-**Status:** Fasa 0–2 telah selesai: aplikasi bermula dalam bahasa Inggeris atau
+**Status:** Fasa 0–8 telah selesai dan Fasa 9, pembungkusan dan keluaran, sedang
+dijalankan: aplikasi bermula dalam bahasa Inggeris atau
 bahasa Melayu, menyimpan datanya dalam folder mudah alih, enggan berjalan dua
 kali, tinggal di **dulang sistem** dan melukis **toast**nya sendiri — tiga
 bentuk, sembilan kedudukan pada skrin atau titik pilihan anda sendiri, pada
@@ -29,8 +38,13 @@ susulan peringatan yang terlepas dan sejarah. **Waktu solat dan azan** ada dalam
 Tetapan ▸ Solat, dan **perubahan cuaca** dalam Tetapan ▸ Cuaca, yang dimatikan
 sehingga anda menghidupkannya kerana ia menghantar lokasinya, dibundarkan
 kepada kira-kira satu kilometer, kepada Open-Meteo, dan yang mempunyai lokasi
-sendiri yang anda cari atau taip di situ, berasingan daripada lokasi waktu solat; pengumuman masa ialah fasa
-seterusnya.
+sendiri yang anda cari atau taip di situ, berasingan daripada lokasi waktu solat.
+**Pengumuman masa** dituturkan dari Tetapan ▸ Pengumuman, dengan waktu senyap.
+Gambar, ikon dan bunyi yang digunakan oleh pemberitahuan disimpan dalam Tetapan ▸
+Pustaka. Tetapan ▸ Kemas Kini mencari, mengesahkan dan memasang keluaran baharu
+yang ditandatangani, dan sebuah penyelia memulakan semula aplikasi selepas ranap.
+Apa yang masih perlu disiapkan untuk Fasa 9 ada dalam
+[docs/CHECKLIST.md](docs/CHECKLIST.md).
 `--data-dir`, `--self-test`, `--version`, `--help`, `--lang` dan `--worker`
 semuanya berfungsi.
 
@@ -406,10 +420,11 @@ Dalam bahasa Inggeris: [settings-updates.png](docs/screenshots/settings-updates.
 
 Dua ini **belum ditangkap**. Tempatnya telah dikhaskan dan prosedur tangkapannya
 ditulis dalam
-[docs/screenshots/README.md](docs/screenshots/README.md); setiap imej di bawah
-diambil apabila fasanya siap:
+[docs/screenshots/README.md](docs/screenshots/README.md); fasa yang menghasilkan
+skrin ini telah siap, dan kedua-dua imej masih perlu diambil sebelum Fasa 9
+dikeluarkan:
 
-| Imej | Menunjukkan | Dalam fasa |
+| Imej | Menunjukkan | Skrin daripada |
 |---|---|---|
 | `docs/screenshots/tray-menu.png` | Ikon dulang dan menunya | Fasa 1 |
 | `docs/screenshots/flow-reminder.gif` | Mencipta peringatan dan melihatnya dipaparkan | Fasa 4 |

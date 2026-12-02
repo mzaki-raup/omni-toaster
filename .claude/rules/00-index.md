@@ -10,8 +10,11 @@ code: tray, HKCU `Run` autostart, theme detection, single-instance mutex, window
 vibrancy, supervisor), `ot-ui` (shared egui widgets, theme, settings window),
 `ot-toast` (`ToastSpec`, renderer, animations), `ot-sched` (scheduler thread,
 recurrence, snooze), `ot-prayer` (`PrayerSource`, `JakimSource`,
-`CalculatedSource`, the zone table), `ot-weather` (Open-Meteo) and `ot-media`
-(audio through `rodio`, speech through the Windows `SpeechSynthesizer`).
+`CalculatedSource`, the zone table), `ot-weather` (Open-Meteo), `ot-media`
+(audio through `rodio`, speech through the Windows `SpeechSynthesizer`),
+`ot-net` (the shared blocking `ureq` agent and its cancel flag) and `ot-update`
+(the release check, the signed-manifest verification, the download and the
+swap).
 
 It ships as one exe that keeps all of its data in `OmniToasterData/` beside
 itself. [`PROPOSAL.md`](../../PROPOSAL.md) is the product authority;

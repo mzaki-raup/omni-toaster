@@ -1,6 +1,6 @@
 # 07 — Roadmap
 
-**Status:** approved · **Last updated:** 2026-11-08 · **Source:** [PROPOSAL.md](../PROPOSAL.md) §13
+**Status:** approved · **Last updated:** 2026-12-02 · **Source:** [PROPOSAL.md](../PROPOSAL.md) §13
 
 Ten phases, 0 to 9, in this order. Each one ends with the gate green, the work
 exercised in the running app, [CHECKLIST.md](CHECKLIST.md) updated,
@@ -14,7 +14,7 @@ works one of them.
 
 | Phase | Name | Key deliverables | Exit criteria |
 |---|---|---|---|
-| **0** | Foundation | The Cargo workspace and its eleven crates, `docs/` skeleton, CI skeleton, logging, panic hook, portable path resolution with the writability check, Fluent setup with both `.ftl` files and `fl!()` wired in, locale detection, migration `001_init.sql`, the `--data-dir` / `--self-test` / `--worker` flags | The app starts in English and in Malay, writes a log, the key-parity check passes, `--self-test` passes, CI green |
+| **0** | Foundation | The Cargo workspace and its eleven crates (thirteen since `ot-net` and `ot-update` joined in later phases), `docs/` skeleton, CI skeleton, logging, panic hook, portable path resolution with the writability check, Fluent setup with both `.ftl` files and `fl!()` wired in, locale detection, migration `001_init.sql`, the `--data-dir` / `--self-test` / `--worker` flags | The app starts in English and in Malay, writes a log, the key-parity check passes, `--self-test` passes, CI green |
 | **1** | Shell | eframe settings window, tray icon and menu, single instance, the three themes with Dark default, Start with Windows, language selector, live language switch | Tray works, theme switches, autostart survives a reboot, a language switch updates the tray and the settings window in under one second |
 | **2** | Toast Core | Borderless transparent always-on-top toast viewport, shapes, radius, colours, opacity, shadow, header, text, image, stacking, DPI and multi-monitor positioning, ellipsis rules, `ToastSpec`, the Settings preview, Malay length testing | Every shape renders correctly at 100%, 150% and 200% DPI in both languages with no overflow, and the preview matches the real toast |
 | **3** | Glass and Animations | Blur, Acrylic and Mica-like effects; every in and out animation; reduced-motion and frame-budget fallbacks | Each animation runs at 60 fps on the reference machine and falls back cleanly when it cannot |
