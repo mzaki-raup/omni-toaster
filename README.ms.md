@@ -4,6 +4,14 @@
 
 # OmniToaster
 
+<p>
+  <a href="https://github.com/mzaki-raup/omni-toaster/releases"><img src="https://img.shields.io/github/downloads/mzaki-raup/omni-toaster/total?style=for-the-badge&color=5F4B87&labelColor=14161A" alt="Muat turun"></a>
+  <a href="https://github.com/mzaki-raup/omni-toaster/releases/latest"><img src="https://img.shields.io/github/v/release/mzaki-raup/omni-toaster?style=for-the-badge&color=5F4B87&labelColor=14161A" alt="Keluaran"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/mzaki-raup/omni-toaster?style=for-the-badge&color=5F4B87&labelColor=14161A" alt="Lesen"></a>
+  <a href="https://github.com/mzaki-raup/omni-toaster/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/mzaki-raup/omni-toaster/ci.yml?branch=main&label=build&style=for-the-badge&color=5F4B87&labelColor=14161A" alt="Binaan"></a>
+  <a href="https://github.com/mzaki-raup/omni-toaster/stargazers"><img src="https://img.shields.io/github/stars/mzaki-raup/omni-toaster?style=for-the-badge&color=5F4B87&labelColor=14161A" alt="Bintang"></a>
+</p>
+
 </div>
 
 [English](README.md) · **Bahasa Melayu** · [Panduan pengguna](docs/user-guide.ms.md)
