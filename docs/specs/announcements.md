@@ -1,6 +1,6 @@
 # Spec — Time announcements
 
-**Status:** approved · **Last updated:** 2026-11-08 · **Source:** [PROPOSAL.md](../../PROPOSAL.md) §6.5, §8.11
+**Status:** approved · **Last updated:** 2026-12-02 · **Source:** [PROPOSAL.md](../../PROPOSAL.md) §6.5, §8.11
 **Owner crates:** `ot-media`, `ot-platform`, `ot-sched` · **Phase:** 7
 
 ## 1. Purpose
@@ -147,9 +147,7 @@ cargo run -p omnitoaster -- --data-dir ./tmp-data
    status line — a toast per hour would be worse than the problem. **Answered
    (FEAT-0093):** the status line and the log only; no toast.
 
-## What is implemented (2026-11-08)
-
-Nothing. Phase 7 has not started; this file is the requirement.
+## What is implemented (2026-11-29)
 
 **As built (FEAT-0093, 2026-11-29).** The whole phase:
 

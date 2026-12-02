@@ -7,7 +7,7 @@ exit criteria under each heading are that phase's own, and no row in a phase may
 read `Completed` until they all hold. The work itself, by id, is in
 [TASKS.md](TASKS.md).
 
-Last updated: 2026-11-19
+Last updated: 2026-12-02
 
 ## Planning
 > **Done when:** the scaffolding and the specifications describe OmniToaster and point only at files that exist; no reference to the HyperStack project remains.
@@ -40,7 +40,7 @@ Last updated: 2026-11-19
 
 | Item | State | Notes |
 |---|---|---|
-| Repository and `docs/` skeleton | Completed | `docs/` complete; the Cargo workspace and all eleven crates build — FEAT-0001 |
+| Repository and `docs/` skeleton | Completed | `docs/` complete; the Cargo workspace and all eleven crates build — FEAT-0001 (thirteen today: `ot-net` and `ot-update` joined later) |
 | `CLAUDE.md` | Completed | Realigned, and `.claude/rules/` has landed — every link resolves |
 | Cargo workspace skeleton | Completed | FEAT-0001. 11 members, `cargo fmt`/`clippy -D warnings`/`test --locked -j 4`/`deny check` all green; `OmniToaster.exe` builds at 223 KB and prints its version; no dynamic CRT imports, so `+crt-static` is confirmed |
 | CI skeleton | Completed | FEAT-0007. `ci.yml` green on every branch push that the forge dispatched; `release.yml` published v0.1.0 (run 14) and v0.2.0 (run 18), both verified by `scripts/verify-release.ps1`. BUG-0001 is **open** — the forge stops creating runs intermittently, three times on 2026-11-08 |
@@ -231,7 +231,9 @@ Last updated: 2026-11-19
 | In-app updater | Completed | FEAT-0008/FEAT-0079/FEAT-0080: Settings ▸ Updates checks, downloads, verifies and stages; Restart to Finish swaps with rollback — exercised in the app and by the update-swap tests |
 | Bilingual READMEs | Completed | `README.md` and `README.ms.md`, kept in step: every feature, screenshot and the attribution appear in both |
 | Bilingual user guide | Completed | FEAT-0096: `docs/user-guide.md` and `docs/user-guide.ms.md` — install, first run, tray, reminders, prayer and Azan, weather, announcements and quiet hours, appearance, libraries, updates, your data and backup, troubleshooting, uninstalling, attribution; linked from both READMEs |
-| Bilingual screenshots and GIFs | Completed | FEAT-0095/0096: 27 images in `docs/screenshots/`, both languages for every pane except Libraries ▸ Audio (one language, its text is identical) and both languages for a weather-change toast; the reserved tray-menu, Azan toast and flow GIFs are still listed as not captured in docs/screenshots/README.md |
+| Bilingual screenshots and GIFs | Completed | FEAT-0095/0096/0097: 31 images in `docs/screenshots/`, both languages for every pane except Libraries ▸ Audio (one language, its text is identical) and both languages for a weather-change toast and a prayer toast in its own style; the thirteen Settings shots were retaken on 2026-12-02 so each shows the current rail; the reserved tray-menu, Azan toast and flow GIFs are still listed as not captured in docs/screenshots/README.md |
 | JAKIM terms check | Pending | Needs the owner: the terms decide whether the bundled dataset may ship; the live source, the bundled fallback and the calculated mode all exist and are labelled |
 | Attribution in app and docs | Completed | FEAT-0067 and README: "Source: JAKIM e-Solat, fetched …" and the cached/offline/calculated labels in both languages; README's Attribution section names JAKIM and Open-Meteo |
 | Malay translation review sign-off | Pending | Needs a named native speaker; every key exists in both languages and the parity test passes, but the wording has not been signed off |
+| Clean-machine test, both languages | Pending | An exit criterion with no run behind it: no clean machine has been used. FEAT-0008's App box, written for it, was left open when the owner closed that item on 2026-12-01 |
+| Updater against a real release | In-Progress | The owner's installed copy has found, downloaded, swapped and restarted on each new release with its data intact (FEAT-0008's notes), and a manifest whose signature does not verify is refused in the tests against a local server (FEAT-0078). Not made: a clean install of the previous release moved to the current one, and a tampered manifest refused through the running app |

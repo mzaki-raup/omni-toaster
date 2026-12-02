@@ -1,6 +1,6 @@
 # Spec — Supervisor, crash recovery and logging
 
-**Status:** approved · **Last updated:** 2026-11-08 · **Source:** [PROPOSAL.md](../../PROPOSAL.md) §5, §8.3 · **ADR:** [ADR-005](../08-decisions.md)
+**Status:** approved · **Last updated:** 2026-12-02 · **Source:** [PROPOSAL.md](../../PROPOSAL.md) §5, §8.3 · **ADR:** [ADR-005](../08-decisions.md)
 **Owner crates:** `ot-platform`, `ot-core` · **Phases:** 0 (logging and panic hook), 8 (supervisor and hardening)
 
 ## 1. Purpose
@@ -136,9 +136,7 @@ cargo run -p omnitoaster -- --data-dir ./tmp-data
    renderer — which may be the very thing that is broken — or a plain Win32
    message box.
 
-## What is implemented (2026-11-08)
-
-Nothing. Phase 0 has not started; this file is the requirement.
+## What is implemented (2026-11-30)
 
 **As built (FEAT-0094, 2026-11-30) — the phase's exit criteria are met:**
 

@@ -1,6 +1,6 @@
 # 08 — Decisions (ADR log)
 
-**Last updated:** 2026-11-08
+**Last updated:** 2026-12-02
 
 One record per decision a later reader would otherwise have to guess at: a new
 dependency, a wire protocol, a storage format, a UI structure, a platform
@@ -10,8 +10,11 @@ reused. Use [.claude/templates/adr.md](../.claude/templates/adr.md).
 **Status** is `Accepted` once the owner has approved the design,
 `Implemented <phase>` once code lands against it, `Proposed` while it is still
 open, and `Superseded by ADR-0NN` when it is replaced — never silently edited.
-The records below were accepted in the proposal review on 2026-11-08; none is
-implemented, because Phase 0 has not started.
+ADR-001 to ADR-012 were accepted in the proposal review on 2026-11-08, before
+any code; the later records carry their own dates. Phases 0 to 8 have since been
+built against them, but only ADR-015's status line was moved to `Implemented`:
+an `Accepted` below is not evidence that the code is missing —
+[CHECKLIST.md](CHECKLIST.md) says what is built.
 
 ---
 

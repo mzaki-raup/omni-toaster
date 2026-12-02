@@ -1,6 +1,6 @@
 # Spec — In-app updater
 
-**Status:** approved · **Last updated:** 2026-11-08 · **ADR:** [ADR-010](../08-decisions.md)
+**Status:** approved · **Last updated:** 2026-12-02 · **ADR:** [ADR-010](../08-decisions.md)
 **Owner crates:** `ot-core`, `ot-platform`, `ot-ui` · **Phase:** 9
 
 ## 1. Purpose
@@ -219,6 +219,27 @@ pwsh -File scripts/verify-release.ps1 -Tag v0.1.0
    ([05-data-model-and-storage.md](../05-data-model-and-storage.md)); whether a
    forward jump should warn before updating is undecided.
 
-## What is implemented (2026-11-08)
+## What is implemented (2026-12-02)
 
-Nothing. Phase 9 has not started; this file is the requirement.
+The updater is built, by FEAT-0077 to FEAT-0081 (2026-11-27 to 2026-11-30), and
+§3.1 to §3.4 above are its as-built record:
+
+- **The check** (§3.1, FEAT-0077, ADR-024): `ot_update::check::Client`, against
+  the forge the copy was built for.
+- **Verify, download, stage** (§3.2, FEAT-0078): the signed manifest first, then
+  the exe by size and SHA-256, staged as `OmniToaster.exe.new`.
+- **The swap** (§3.3, FEAT-0079): the one-shot update helper
+  (`--apply-update`), with rollback. **This still differs from §5.** Phase 8's
+  supervisor (FEAT-0094) now exists, but it did not take the swap over: the
+  helper is still what replaces the exe (`crates/omnitoaster/src/update_helper.rs`,
+  `ot_update::swap`), so §3.3's "the crash supervisor does not exist yet" is
+  out of date and its "the helper goes" has not happened.
+- **Settings ▸ Updates** (§3.4, FEAT-0080): the pane and its service. §7 calls
+  the pane "Logs and Updates"; as built it is **Updates**, and there is no Logs
+  pane.
+
+**Not made** (Phase 9's exit criterion, §10): a clean install of the previous
+release moved to the current one on a clean machine, and a tampered manifest
+refused through the running app rather than in the tests. What was seen instead
+is in FEAT-0008's notes in [TASKS.md](../TASKS.md): the owner's installed copy
+updating itself in place on each release with its data intact.

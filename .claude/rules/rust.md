@@ -25,7 +25,7 @@
 
 - One concern per library crate: `ot-core`, `ot-i18n`, `ot-store`,
   `ot-platform`, `ot-ui`, `ot-toast`, `ot-sched`, `ot-prayer`, `ot-weather`,
-  `ot-media`. `crates/omnitoaster` is the binary and the only crate that wires
+  `ot-media`, `ot-net`, `ot-update`. `crates/omnitoaster` is the binary and the only crate that wires
   them together.
 - **All Windows-only code lives in `ot-platform`.** Anything in another crate
   that would not compile without `#[cfg(windows)]` — a `windows` crate call, a

@@ -1,6 +1,6 @@
 # Spec — Tray, settings window and startup
 
-**Status:** approved · **Last updated:** 2026-11-08 · **Source:** [PROPOSAL.md](../../PROPOSAL.md) §8.1–8.3
+**Status:** approved · **Last updated:** 2026-12-02 · **Source:** [PROPOSAL.md](../../PROPOSAL.md) §8.1–8.3
 **Owner crates:** `ot-platform`, `ot-ui` · **Phase:** 1
 
 ## 1. Purpose
@@ -150,6 +150,32 @@ cargo run -p omnitoaster -- --data-dir ./tmp-data
 2. Whether "Snooze Last" should be disabled rather than hidden when nothing has
    fired yet.
 
-## What is implemented (2026-11-08)
+## What is implemented (2026-12-02)
 
-Nothing. Phase 1 has not started; this file is the requirement.
+Phase 1 is built and its checklist rows are `Completed`
+([CHECKLIST.md](../CHECKLIST.md)); the sections above carry the as-built notes
+where an item changed them (BUG-0008's double-click and parked window, CR-0003's
+stale-icon cleanup). Read against the code on 2026-12-02:
+
+- **Tray** (§3, `ot_platform::tray`): the icon, the menu with its glyphs, the
+  pause submenu replaced by Resume Notifications while a pause runs, the rebuild
+  on a language change, and double-click to open Settings. **Test Toast** has
+  worked since Phase 2 (FEAT-0018).
+- **Pause, single instance, the parked window, Start with Windows, the three
+  themes** (§4 to §8): as written.
+- **The settings window** (§6): nine sections in the rail — General,
+  Appearance, Libraries, Animation, Reminders, Prayer, Weather, Announcements,
+  Updates.
+
+**Not built, though their phases have landed** — none has a ledger item yet:
+
+- **Snooze Last** (§3) is still created disabled and nothing enables it; a
+  click that somehow arrived is only logged
+  (`settings_window.rs`, `TrayCommand::SnoozeLast`).
+- **The tooltip's next reminder or prayer** (§3). The tooltip says the app is
+  running, or that notifications are paused and until when
+  (`tray-tooltip-idle`, `tray-tooltip-paused-until`,
+  `tray-tooltip-paused-until-resumed`); it never names the next item.
+- **Settings ▸ Logs and Updates** (§9). The pane is **Updates** and holds the
+  updater only; there is no control that opens the log folder or shows the
+  retention setting. Retention itself is built, in `ot_core::logging`.

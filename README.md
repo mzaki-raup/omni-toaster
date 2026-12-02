@@ -14,7 +14,8 @@ customizable, Windows-style toast notifications for reminders, prayer times
 starts with Windows, recovers from crashes, and keeps every byte of its data in
 an `OmniToasterData/` folder next to the executable.
 
-**Status:** Phases 0–2 are done: the app starts in English or Malay,
+**Status:** Phases 0–8 are done and Phase 9, packaging and release, is in
+progress: the app starts in English or Malay,
 keeps its data in a portable folder, refuses to run twice, lives in the
 **system tray** and paints its own **toasts** — three shapes, nine screen
 positions or a point of your own, on the monitor you choose, with a picture
@@ -27,7 +28,11 @@ toasts on time, with snooze, missed-reminder catch-up and a history. **Prayer
 times and the Azan** are in Settings ▸ Prayer, and **weather changes** in Settings ▸
 Weather, which is off until you turn it on because it sends its place, rounded to
 about a kilometre, to Open-Meteo, and which has a place of its own that you search for
-or type there, separate from the prayer place; time announcements are the next phase.
+or type there, separate from the prayer place. **Time announcements** are spoken from
+Settings ▸ Announcements, with quiet hours. The pictures, icons and sounds a
+notification uses are kept in Settings ▸ Libraries. Settings ▸ Updates finds, verifies
+and installs a signed newer release, and a supervisor restarts the app after a crash.
+What Phase 9 still owes is in [docs/CHECKLIST.md](docs/CHECKLIST.md).
 `--data-dir`, `--self-test`, `--version`, `--help`, `--lang` and `--worker`
 all work.
 
@@ -374,10 +379,11 @@ In Bahasa Melayu: [settings-updates-ms.png](docs/screenshots/settings-updates-ms
 
 These two are **not captured yet**. The places are reserved and the capture
 procedure is written down in
-[docs/screenshots/README.md](docs/screenshots/README.md); each image below is
-taken as its phase lands:
+[docs/screenshots/README.md](docs/screenshots/README.md); the phases that
+produce these screens have landed, and both images are still owed before
+Phase 9 ships:
 
-| Image | Shows | Lands in |
+| Image | Shows | Screen from |
 |---|---|---|
 | `docs/screenshots/tray-menu.png` | The tray icon and its menu | Phase 1 |
 | `docs/screenshots/flow-reminder.gif` | Creating a reminder and seeing it fire | Phase 4 |
