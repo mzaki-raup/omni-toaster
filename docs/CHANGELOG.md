@@ -7,7 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 ## Unreleased
 
-- (nothing yet)
+- serde_json 1.0.157 for three new RustSec advisories, none of whose paths this code reaches, and patch releases of five crates whose versions were yanked: pin-project-lite, owned_ttf_parser, serde, serde_core and serde_derive, with ab_glyph 0.2.33 to build against the new owned_ttf_parser (BUG-0030).
 
 ## 0.34.3 — 2026-12-01
 

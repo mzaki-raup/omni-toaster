@@ -127,7 +127,7 @@ Refs: BUG-0003
 ```
 Version : v0.5.1
 Features : FEAT-0098
-Bugs : BUG-0029
+Bugs : BUG-0031
 Change Request : CR-0010
 ```
 
@@ -1970,6 +1970,15 @@ of it, then 0004, 0005 and 0006 in any order.
 ---
 
 ## Backlog
+
+### BUG-0030 · `cargo deny check` fails on three new serde_json advisories and five yanked crates
+- **State:** In-Progress · **Spec:** `.claude/rules/testing.md` (why `cargo deny check` is in the gate)
+- **Branch:** fix/toast-hang-win10
+- **Source:** found on 2026-12-16 by the gate run for BUG-0029; nothing on the branch caused it — the RustSec database moved
+- [x] Patch bumps only: serde_json 1.0.154 → 1.0.157 (RUSTSEC-2026-0649, -0650, -0659), and the yanked pin-project-lite 0.2.17 → 0.2.19, owned_ttf_parser 0.25.1 → 0.25.3, serde / serde_core / serde_derive 1.0.229 → 1.0.230, and ab_glyph 0.2.32 → 0.2.33, because ab_glyph 0.2.32 reads a field owned_ttf_parser 0.25.3 made private and stopped compiling; `THIRD_PARTY_NOTICES.md` regenerated with `scripts/make-notices.ps1` — `cargo deny check`: advisories ok, bans ok, licenses ok, sources ok
+- [ ] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test — the same runs as BUG-0029's, on the bumped lock file, with the same one failing test; unticked until CI is green
+- [x] Docs: CHANGELOG, GOTCHAS (the ab_glyph break). No spec, README or CHECKLIST: nothing a user sees changes
+- **Notes:** **Not reachable in this code**, checked rather than assumed: nothing in the workspace uses `serde_json::value::RawValue` (RUSTSEC-2026-0649, -0650) or deserializes into a map with a `bool` key (RUSTSEC-2026-0659) — a grep for `RawValue`, `raw_value` and `bool`-keyed maps over `crates/` finds none. The bump is to keep the gate and CI green, not because a vulnerability shipped.
 
 ### BUG-0025 · The log grows by about a quarter of a megabyte for every spoken announcement, and an imported sound's full path is written to it
 - **State:** Completed · **Spec:** docs/specs/supervisor.md §6 (Logging) · `.claude/rules/security.md` (Logs and crash reports)
