@@ -7,8 +7,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 ## Unreleased
 
-- A toast no longer freezes the app: finding a new toast's window read the title of every window in the process, and a window owned by another thread that was not taking messages made that wait for ever, after which the tray's Open Settings, Test Toast and Quit did nothing. The freeze was seen on Windows 10; that this was its cause is inferred, not yet confirmed there (BUG-0029).
-- serde_json 1.0.157 for three new RustSec advisories, none of whose paths this code reaches, and patch releases of five crates whose versions were yanked: pin-project-lite, owned_ttf_parser, serde, serde_core and serde_derive, with ab_glyph 0.2.33 to build against the new owned_ttf_parser (BUG-0030).
+- (nothing yet)
+
+## 0.34.4 — 2026-12-16
+
+### Fixed
+
+- A toast no longer freezes the app when another thread owns a window (2a223626)
+- Serde_json 1.0.157 and patch releases for five yanked crates (767f7e1c)
 
 ## 0.34.3 — 2026-12-01
 
