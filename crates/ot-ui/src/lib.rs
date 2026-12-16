@@ -11,6 +11,7 @@ pub mod announcement;
 pub mod appearance;
 pub mod audio_import;
 pub mod fields;
+pub mod frame_watch;
 pub mod images;
 pub mod layout;
 pub mod library;

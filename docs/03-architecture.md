@@ -131,6 +131,10 @@ crate depends on another** — because `ot-ui` is not one.
    buy nothing here and would add a dependency the whole workspace would have
    to agree on. See [ADR-002](08-decisions.md) and
    [threads-and-scheduling.md](../.claude/rules/threads-and-scheduling.md).
+   One more small thread, `frame-watch`, guards the UI thread's frames: when
+   none has run for a second it asks the window to paint, because a frame
+   lost by eframe is otherwise never replaced (BUG-0029,
+   [specs/tray-and-settings.md](specs/tray-and-settings.md)).
 4. **The scheduler is the single source of time.** It stores the next fire time
    for each reminder, recalculates after a DST change, a system resume or a
    clock change, and never relies on a long sleep.
