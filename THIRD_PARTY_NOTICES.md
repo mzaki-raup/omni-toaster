@@ -1084,10 +1084,10 @@ Apache License
 
 Used by:
 
-- [ab_glyph 0.2.32](https://github.com/alexheretic/ab-glyph)
+- [ab_glyph 0.2.33](https://github.com/alexheretic/ab-glyph)
 - [ab_glyph_rasterizer 0.1.10](https://github.com/alexheretic/ab-glyph)
 - [accesskit_winit 0.29.2](https://github.com/AccessKit/accesskit)
-- [owned_ttf_parser 0.25.1](https://github.com/alexheretic/owned-ttf-parser)
+- [owned_ttf_parser 0.25.3](https://github.com/alexheretic/owned-ttf-parser)
 
 ```text
 Apache License
@@ -3886,15 +3886,15 @@ Used by:
 - [itoa 1.0.18](https://github.com/dtolnay/itoa)
 - [lazy_static 1.5.1](https://github.com/rust-lang-nursery/lazy-static.rs)
 - [once_cell 1.21.4](https://github.com/matklad/once_cell)
-- [pin-project-lite 0.2.17](https://github.com/taiki-e/pin-project-lite)
+- [pin-project-lite 0.2.19](https://github.com/taiki-e/pin-project-lite)
 - [proc-macro2 1.0.107](https://github.com/dtolnay/proc-macro2)
 - [quote 1.0.47](https://github.com/dtolnay/quote)
 - [rustversion 1.0.23](https://github.com/dtolnay/rustversion)
 - [semver 1.0.28](https://github.com/dtolnay/semver)
-- [serde 1.0.229](https://github.com/serde-rs/serde)
-- [serde_core 1.0.229](https://github.com/serde-rs/serde)
-- [serde_derive 1.0.229](https://github.com/serde-rs/serde)
-- [serde_json 1.0.154](https://github.com/serde-rs/json)
+- [serde 1.0.230](https://github.com/serde-rs/serde)
+- [serde_core 1.0.230](https://github.com/serde-rs/serde)
+- [serde_derive 1.0.230](https://github.com/serde-rs/serde)
+- [serde_json 1.0.157](https://github.com/serde-rs/json)
 - [smol_str 0.2.2](https://github.com/rust-analyzer/smol_str)
 - [syn 2.0.119](https://github.com/dtolnay/syn)
 - [syn 3.0.9](https://github.com/dtolnay/syn)

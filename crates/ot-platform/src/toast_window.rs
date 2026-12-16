@@ -165,7 +165,7 @@ mod platform {
     };
     use windows::Win32::System::LibraryLoader::{GetModuleHandleW, GetProcAddress};
     use windows::Win32::System::SystemInformation::OSVERSIONINFOW;
-    use windows::Win32::System::Threading::GetCurrentProcessId;
+    use windows::Win32::System::Threading::{GetCurrentProcessId, GetCurrentThreadId};
     use windows::Win32::UI::Controls::MARGINS;
     use windows::Win32::UI::WindowsAndMessaging::{
         EnumWindows, GWL_EXSTYLE, GetClientRect, GetWindowLongPtrW, GetWindowTextW,
@@ -750,8 +750,13 @@ mod platform {
         let mut owner = 0u32;
         // SAFETY: `window` comes from the enumeration and `owner` is a live
         // u32 the call writes once.
-        unsafe { GetWindowThreadProcessId(window, Some(&mut owner)) };
-        if owner != search.process {
+        let thread = unsafe { GetWindowThreadProcessId(window, Some(&mut owner)) };
+        // Only windows this thread owns: reading the title of a window another
+        // thread owns sends it WM_GETTEXT and waits until that thread takes
+        // it, which a busy thread never does (BUG-0029). Toasts are made and
+        // shaped on the UI thread, so none is skipped.
+        // SAFETY: GetCurrentThreadId takes nothing and returns a value.
+        if owner != search.process || thread != unsafe { GetCurrentThreadId() } {
             return true.into();
         }
 
@@ -852,6 +857,86 @@ mod tests {
             true,
         );
         forget("a window title nothing in this process has");
+    }
+
+    #[cfg(windows)]
+    #[test]
+    #[allow(
+        unsafe_code,
+        reason = "creates, pumps and destroys a window the test's own thread owns"
+    )]
+    fn a_window_another_thread_owns_and_does_not_pump_cannot_stop_a_toast() {
+        // BUG-0029: the search read every window's title in the process, and
+        // reading the title of a window another thread owns waits for that
+        // thread to take the message. A thread that never does froze the UI
+        // on a toast's first frame.
+        use std::sync::mpsc;
+        use std::time::Duration;
+        use windows::Win32::UI::WindowsAndMessaging::{
+            CreateWindowExW, DestroyWindow, MSG, PM_REMOVE, PeekMessageW, WINDOW_EX_STYLE, WS_POPUP,
+        };
+        use windows::core::w;
+
+        let (made, window_made) = mpsc::channel();
+        let (release, released) = mpsc::channel::<()>();
+        let owner = std::thread::spawn(move || {
+            // SAFETY: a built-in class, a static title, no parent; the window
+            // is this thread's and is destroyed on this thread below.
+            let window = unsafe {
+                CreateWindowExW(
+                    WINDOW_EX_STYLE(0),
+                    w!("STATIC"),
+                    w!("a window whose thread is busy"),
+                    WS_POPUP,
+                    0,
+                    0,
+                    10,
+                    10,
+                    None,
+                    None,
+                    None,
+                    None,
+                )
+            };
+            let _ = made.send(window.is_ok());
+            // Busy: no messages are taken until the test says so.
+            let _ = released.recv();
+            if let Ok(window) = window {
+                let mut message = MSG::default();
+                // SAFETY: a live MSG; the window is this thread's own.
+                unsafe {
+                    while PeekMessageW(&mut message, None, 0, 0, PM_REMOVE).as_bool() {}
+                    let _ = DestroyWindow(window);
+                }
+            }
+        });
+        assert!(
+            window_made.recv().expect("the owner thread answers"),
+            "the busy thread's window was not created"
+        );
+
+        let title = "a toast title nothing in this process has (BUG-0029)";
+        let (done, shaped) = mpsc::channel();
+        let shaper = std::thread::spawn(move || {
+            set_shape(
+                title,
+                Outline::whole([100, 50], [0; 4]),
+                None,
+                u8::MAX,
+                false,
+                false,
+            );
+            let _ = done.send(());
+        });
+        let returned = shaped.recv_timeout(Duration::from_secs(3)).is_ok();
+
+        // Let the busy thread go before asserting, so a failure leaves no
+        // thread stuck behind it.
+        let _ = release.send(());
+        let _ = owner.join();
+        let _ = shaper.join();
+        forget(title);
+        assert!(returned, "set_shape waited on a window another thread owns");
     }
 
     #[cfg(windows)]

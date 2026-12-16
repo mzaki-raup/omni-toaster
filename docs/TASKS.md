@@ -127,7 +127,7 @@ Refs: BUG-0003
 ```
 Version : v0.5.1
 Features : FEAT-0098
-Bugs : BUG-0029
+Bugs : BUG-0031
 Change Request : CR-0010
 ```
 
@@ -1970,6 +1970,26 @@ of it, then 0004, 0005 and 0006 in any order.
 ---
 
 ## Backlog
+
+### BUG-0029 · On Windows 10 the app stops answering once a toast shows: the tray's Open Settings, Test Toast and Quit do nothing
+- **State:** In-Progress · **Spec:** docs/specs/toast.md · `.claude/rules/threads-and-scheduling.md` (The UI thread never blocks)
+- **Branch:** fix/toast-hang-win10
+- **Source:** the owner, 2026-12-16, on a Windows 10 PC running v0.34.3: double-clicking the tray icon or choosing Open Settings did nothing, nor did Test Toast or Quit; it starts after a toast shows. That PC's log has the scheduler firing reminders at 05:02 and 05:12 and no "became a toast" line for either, so the UI thread had stopped; the worker was then ended with exit code 1 and no error logged (what Task Manager's End Task leaves)
+- [x] Test first: a hidden top-level window owned by another thread of the process, which does not pump messages, must not stop `toast_window::set_shape` from returning — `a_window_another_thread_owns_and_does_not_pump_cannot_stop_a_toast` (`ot_platform::toast_window`). Seen failing first with the thread check switched off: `set_shape` was still waiting after 3 s; with it, the test passes in 0.01 s. It reproduces on Windows 11, so it does not need the Windows 10 PC
+- [x] Fix: the window search in `ot_platform::toast_window` looks only at windows the calling (UI) thread owns, so it never sends `WM_GETTEXT` across threads — `visit` compares the owning thread `GetWindowThreadProcessId` returns with `GetCurrentThreadId` before it reads a title; this also covers the prefix sweep `make_unobtrusive` runs every frame
+- [x] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test — 2026-12-16, with the owner's installed copy stopped (it holds the single-instance name, and ten tests failed on `AlreadyRunning` while it ran): fmt and clippy clean, deny ok (after BUG-0030), self-test 6 checks ok. **The workspace tests did not pass clean:** two full runs each gave 753 passed, 1 failed, 6 ignored (`--no-fail-fast`), the failure both times `prayer_pane::tests::the_zone_rows_are_formatted_once_per_query_and_language_not_each_frame`, which then passed in three `-p ot-ui` runs, two filtered workspace runs and two more `-p ot-ui` runs on the workspace build. It reads the process-wide language twice and expects it unchanged, while other tests in the same binary (`reminder_toast.rs`, `announcement.rs`) call `ot_i18n::init` with a language of their own — a race in test code this branch does not touch; whether it also fails on `main` was not run. Ticked on CI: run 203 (`ci.yml`, https://git.zacx.net/owner/omni-toaster/actions/runs/203) passed the whole gate on 2a22362
+- [ ] App: `--data-dir ./tmp-data` — fire a toast, then use the tray's Open Settings, Test Toast and Quit; **on the owner's Windows 10 PC**, since this PC is Windows 11 and does not show the hang. *Made here, on Windows 11, 2026-12-16:* a debug `--worker --test-toast` on a scratch folder showed four toasts and stayed responding; read while they were up, the three sample toasts' windows were found and shaped on the UI thread — `WS_EX_TOOLWINDOW` and `WS_EX_NOACTIVATE` set, the rounded and pill toasts carrying a region and the rectangle none — so the narrower search still finds every toast. **Not made:** the tray clicks (not reachable from here, `docs/GOTCHAS.md` → Tray) and anything on Windows 10
+- [x] Docs: spec · README · CHANGELOG · CHECKLIST · GOTCHAS — `docs/specs/toast.md` (how the window is found), CHANGELOG, GOTCHAS (egui and Toast Rendering). No README or CHECKLIST: no feature or phase changes
+- **Notes:** The "Cannot create transparent window" lines eframe logs are not this bug: one comes with every toast window, and the window is created anyway (ADR-016). The cause is inferred, not caught in the act: `GetWindowTextW` on a window of this process that another thread owns sends it `WM_GETTEXT` and waits for that thread to take it, and the toast search read the title of every window in the process, hidden ones included, on a new toast's first frames. Which thread on the Windows 10 PC owns such a window has not been seen.
+
+### BUG-0030 · `cargo deny check` fails on three new serde_json advisories and five yanked crates
+- **State:** Completed · **Spec:** `.claude/rules/testing.md` (why `cargo deny check` is in the gate)
+- **Branch:** fix/toast-hang-win10
+- **Source:** found on 2026-12-16 by the gate run for BUG-0029; nothing on the branch caused it — the RustSec database moved
+- [x] Patch bumps only: serde_json 1.0.154 → 1.0.157 (RUSTSEC-2026-0649, -0650, -0659), and the yanked pin-project-lite 0.2.17 → 0.2.19, owned_ttf_parser 0.25.1 → 0.25.3, serde / serde_core / serde_derive 1.0.229 → 1.0.230, and ab_glyph 0.2.32 → 0.2.33, because ab_glyph 0.2.32 reads a field owned_ttf_parser 0.25.3 made private and stopped compiling; `THIRD_PARTY_NOTICES.md` regenerated with `scripts/make-notices.ps1` — `cargo deny check`: advisories ok, bans ok, licenses ok, sources ok
+- [x] Gate: fmt · clippy -D warnings · test --workspace --locked -j 4 · deny check · --self-test — the same runs as BUG-0029's, on the bumped lock file, with the same one failing test locally; CI run 203 passed the whole gate
+- [x] Docs: CHANGELOG, GOTCHAS (the ab_glyph break). No spec, README or CHECKLIST: nothing a user sees changes
+- **Notes:** **Not reachable in this code**, checked rather than assumed: nothing in the workspace uses `serde_json::value::RawValue` (RUSTSEC-2026-0649, -0650) or deserializes into a map with a `bool` key (RUSTSEC-2026-0659) — a grep for `RawValue`, `raw_value` and `bool`-keyed maps over `crates/` finds none. The bump is to keep the gate and CI green, not because a vulnerability shipped.
 
 ### BUG-0025 · The log grows by about a quarter of a megabyte for every spoken announcement, and an imported sound's full path is written to it
 - **State:** Completed · **Spec:** docs/specs/supervisor.md §6 (Logging) · `.claude/rules/security.md` (Logs and crash reports)

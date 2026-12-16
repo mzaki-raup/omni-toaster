@@ -15,8 +15,10 @@ but it leaves `WS_EX_TOOLWINDOW` clear and `WS_EX_APPWINDOW` set — a toast in
 Alt+Tab with a taskbar button. `with_taskbar(false)` removes the taskbar
 *button* through the shell's taskbar list; Alt+Tab membership is decided by
 the extended style, so `ot_platform::toast_window` sets the style on the real
-window once it exists. The window is found by title within this process, and
-the title is the app's own name so a language switch cannot move it.
+window once it exists. The window is found by title among the windows the UI
+thread owns — never another thread's, whose title cannot be read without
+waiting on that thread (BUG-0029) — and the title is the app's own name so a
+language switch cannot move it.
 
 **The window is cut to the toast's shape** (BUG-0007, ADR-015). A rounded or
 pill toast leaves its corners unpainted, and the graphics driver may offer no
