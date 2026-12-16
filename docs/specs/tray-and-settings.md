@@ -96,7 +96,9 @@ again: the window sits idle with the tray's clicks unread and no toast firing,
 which a dump of the owner's copy showed. A small thread (`frame-watch`,
 `ot_ui::frame_watch`) notes the time of each frame and, after a second with
 none, asks the window to paint — through egui and through Windows
-(`ot_platform::window_park::PaintRequest`) — logging each stall once.
+(`ot_platform::window_park::PaintRequest`) — logging each stall once. The
+tray's menu runs a modal loop on the UI thread, so a menu held open for more
+than a second logs the line too; that one is expected.
 
 The status line is where non-modal truth lives: the current prayer source and
 last fetch time, the voice fallback state, a paused notice, the last error.
