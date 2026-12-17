@@ -7,7 +7,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning:
 
 ## Unreleased
 
-- (nothing yet)
+- A watch now restarts the window's frames when they stop. With Settings closed the window could stop running frames, and then the tray's Open Settings, Test Toast and Quit waited unread and no toast fired; the watch asks for a frame after a second without one and logs that it did. What makes eframe lose the frame is not yet known. 0.34.4's change (the toast's window search) did not cure this; a dump of a stalled 0.34.4 showed the app idle with no frame scheduled rather than blocked (BUG-0029).
 
 ## 0.34.4 — 2026-12-16
 

@@ -35,13 +35,39 @@ pub fn unpark(window: RawWindowHandle, parked: Parked) {
     platform::unpark(window, parked);
 }
 
+/// A way to make the window paint, from any thread (BUG-0029).
+///
+/// eframe runs a frame only when Windows paints the window, and it asks for
+/// the next paint from inside a frame. When that request is lost, nothing
+/// asks again: the app sits idle, the tray's clicks wait unread, and no toast
+/// fires. A paint asked for from outside restarts the frames.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PaintRequest(isize);
+
+impl PaintRequest {
+    /// The request for `window`; `None` when it is not a Win32 window.
+    pub fn new(window: RawWindowHandle) -> Option<Self> {
+        match window {
+            RawWindowHandle::Win32(handle) => Some(Self(handle.hwnd.get())),
+            _ => None,
+        }
+    }
+
+    /// Ask Windows to send the window a paint. Does nothing once the window
+    /// is gone.
+    pub fn send(self) {
+        platform::request_paint(self.0);
+    }
+}
+
 #[cfg(windows)]
 mod platform {
     use raw_window_handle::RawWindowHandle;
     use windows::Win32::Foundation::{HWND, RECT};
+    use windows::Win32::Graphics::Gdi::{RDW_INTERNALPAINT, RedrawWindow};
     use windows::Win32::UI::WindowsAndMessaging::{
-        GWL_EXSTYLE, GetWindowLongPtrW, GetWindowRect, IsIconic, SW_HIDE, SW_RESTORE, SW_SHOW,
-        SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow,
+        GWL_EXSTYLE, GetWindowLongPtrW, GetWindowRect, IsIconic, IsWindow, SW_HIDE, SW_RESTORE,
+        SW_SHOW, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOSIZE, SWP_NOZORDER, SetForegroundWindow,
         SetWindowLongPtrW, SetWindowPos, ShowWindow, WS_EX_APPWINDOW, WS_EX_TOOLWINDOW,
     };
 
@@ -125,6 +151,22 @@ mod platform {
             let _ = SetForegroundWindow(window);
         }
     }
+
+    #[allow(
+        unsafe_code,
+        reason = "IsWindow and RedrawWindow on a handle that may be stale; argued at the block"
+    )]
+    pub(super) fn request_paint(window: isize) {
+        let window = HWND(window as *mut _);
+        // SAFETY: IsWindow accepts any value and only answers whether it is a
+        // live window; RedrawWindow then only marks that window as needing a
+        // paint. Neither waits on the window's thread.
+        unsafe {
+            if IsWindow(Some(window)).as_bool() {
+                let _ = RedrawWindow(Some(window), None, None, RDW_INTERNALPAINT);
+            }
+        }
+    }
 }
 
 #[cfg(not(windows))]
@@ -138,6 +180,8 @@ mod platform {
     }
 
     pub(super) fn unpark(_window: RawWindowHandle, _parked: Parked) {}
+
+    pub(super) fn request_paint(_window: isize) {}
 }
 
 #[cfg(test)]

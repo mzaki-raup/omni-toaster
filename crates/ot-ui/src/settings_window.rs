@@ -408,6 +408,11 @@ pub struct SettingsWindow {
     /// Where the window was when it was parked; `None` while it is showing
     /// (BUG-0008).
     parked: Option<ot_platform::window_park::Parked>,
+    /// Restarts the frames when eframe stops asking for them (BUG-0029);
+    /// started on the first frame, once the window exists.
+    frame_watch: Option<crate::frame_watch::FrameWatch>,
+    /// Whether starting the watch has been tried.
+    frame_watch_tried: bool,
     /// The scheduler's fires, drained at frame start; `None` when no
     /// scheduler runs, as in the layout tests.
     fires: Option<Receiver<ot_sched::scheduler::Fired>>,
@@ -610,6 +615,8 @@ impl SettingsWindow {
             title_bar_dark: None,
             window: None,
             parked: None,
+            frame_watch: None,
+            frame_watch_tried: false,
             fires: None,
             scheduler: None,
             reminder_toasts: HashMap::new(),
@@ -3691,6 +3698,25 @@ impl eframe::App for SettingsWindow {
         // answering the tray while the window is hidden.
         ctx.request_repaint_after(TRAY_POLL);
         self.window = frame.window_handle().ok().map(|handle| handle.as_raw());
+        // That request is lost now and then, and then no frame runs to make
+        // another; the watch restarts the frames from outside (BUG-0029).
+        if !self.frame_watch_tried
+            && let Some(paint) = self
+                .window
+                .and_then(ot_platform::window_park::PaintRequest::new)
+        {
+            let ctx = ctx.clone();
+            // Once: a watch that could not start is logged, not retried
+            // every frame.
+            self.frame_watch_tried = true;
+            self.frame_watch = crate::frame_watch::FrameWatch::start(move || {
+                ctx.request_repaint();
+                paint.send();
+            });
+        }
+        if let Some(watch) = &self.frame_watch {
+            watch.frame();
+        }
         self.drain_fires();
         self.drain_prayer_notes();
         self.drain_weather_notes();
